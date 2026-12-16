@@ -5,6 +5,14 @@ export class GithubAuthError extends Error {
   }
 }
 
+export class GithubRepositoryError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'GithubRepositoryError';
+    this.code = code;
+  }
+}
+
 /**
  * Вход через GitHub OAuth: ссылка на страницу GitHub, обмен кода на токен, профиль.
  * Токен нужен только чтобы прочитать профиль, поэтому мы его не храним.
@@ -51,6 +59,49 @@ export function createGithubClient({ clientId, clientSecret, redirectUri, fetchI
       if (!response.ok) throw new GithubAuthError(`GitHub вернул ${response.status} на /user`);
       const user = await response.json();
       return { githubId: user.id, login: user.login, avatarUrl: user.avatar_url };
+    },
+
+    async fetchPublicRepository(owner, name) {
+      let response;
+      try {
+        response = await fetchImpl(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`,
+          {
+            headers: {
+              Accept: 'application/vnd.github+json',
+              'User-Agent': 'git-zrenie',
+              'X-GitHub-Api-Version': '2026-03-10',
+            },
+          },
+        );
+      } catch {
+        throw new GithubRepositoryError('github_unavailable', 'GitHub временно недоступен');
+      }
+      if (response.status === 404) {
+        throw new GithubRepositoryError('repository_not_found', 'Публичный репозиторий не найден');
+      }
+      if (response.status === 403 || response.status === 429) {
+        throw new GithubRepositoryError('github_unavailable', 'GitHub временно недоступен');
+      }
+      if (!response.ok) {
+        throw new GithubRepositoryError('github_unavailable', 'Не удалось получить данные GitHub');
+      }
+      const repository = await response.json();
+      if (repository.private) {
+        throw new GithubRepositoryError(
+          'private_repository',
+          'Приватные репозитории не поддерживаются',
+        );
+      }
+      return {
+        githubId: repository.id,
+        ownerLogin: repository.owner.login,
+        name: repository.name,
+        url: repository.html_url,
+        isPrivate: false,
+        defaultBranch: repository.default_branch ?? null,
+        githubCreatedAt: repository.created_at ?? null,
+      };
     },
   };
 }

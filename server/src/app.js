@@ -2,6 +2,9 @@ import { randomBytes } from 'node:crypto';
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import { findUserById, upsertUser } from './users.js';
+import { GithubRepositoryError } from './github.js';
+import { upsertRepository } from './repositories.js';
+import { listRuns, upsertRun } from './runs.js';
 
 const SESSION_COOKIE = 'gz_session';
 const STATE_COOKIE = 'gz_oauth_state';
@@ -95,6 +98,59 @@ export function buildApp({ db, github, config, logger = false }) {
   app.post('/api/auth/logout', async (request, reply) => {
     reply.clearCookie(SESSION_COOKIE, { path: '/' });
     return reply.code(204).send();
+  });
+
+  async function currentUser(request) {
+    const userId = Number(readSignedCookie(request, SESSION_COOKIE));
+    return userId ? findUserById(db, userId) : null;
+  }
+
+  app.post(
+    '/api/runs',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['owner', 'name'],
+          additionalProperties: false,
+          properties: {
+            owner: { type: 'string', minLength: 1, maxLength: 255, pattern: '^[A-Za-z0-9-]+$' },
+            name: { type: 'string', minLength: 1, maxLength: 255, pattern: '^[A-Za-z0-9_.-]+$' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const user = await currentUser(request);
+      if (!user) return reply.code(401).send({ error: 'unauthorized' });
+      let metadata;
+      try {
+        metadata = await github.fetchPublicRepository(request.body.owner, request.body.name);
+      } catch (error) {
+        if (error instanceof GithubRepositoryError) {
+          const status = error.code === 'repository_not_found' ? 404 : 503;
+          return reply.code(status).send({ error: error.code, message: error.message });
+        }
+        request.log.error({ err: error }, 'Could not fetch repository metadata');
+        return reply
+          .code(503)
+          .send({ error: 'github_unavailable', message: 'Не удалось получить данные GitHub' });
+      }
+      try {
+        const repository = await upsertRepository(db, metadata);
+        const run = await upsertRun(db, { userId: user.id, repositoryId: Number(repository.id) });
+        return { ...run, repository };
+      } catch (error) {
+        request.log.error({ err: error }, 'Could not save repository run');
+        return reply.code(500).send({ error: 'run_save_failed' });
+      }
+    },
+  );
+
+  app.get('/api/runs', async (request, reply) => {
+    const user = await currentUser(request);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    return { runs: await listRuns(db, user.id) };
   });
 
   return app;
