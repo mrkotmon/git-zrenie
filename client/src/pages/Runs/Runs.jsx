@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@mui/material';
 import searchIcon from '../../assets/icons/search.svg';
 import AppHeader from '../../components/AppHeader.jsx';
 import GithubIcon from '../../components/icons/GithubIcon.jsx';
-import { forgetRepo, loadRecentRepos } from '../../lib/recentRepos.js';
 import { parseRepoInput, repoPath } from '../../lib/repoInput.js';
 import { requestLogout } from '../../store/authSlice.js';
+import { loadRuns } from '../../store/runsSlice.js';
 import './Runs.css';
 
 const EXAMPLES = [
@@ -80,10 +80,18 @@ export default function Runs() {
   const navigate = useNavigate();
 
   const user = useSelector((state) => state.auth.user);
+  const {
+    items,
+    status,
+    error: historyError,
+  } = useSelector((state) => state.runs ?? { items: [], status: 'idle', error: null });
+  const runs = items ?? [];
 
   const [query, setQuery] = useState('');
   const [error, setError] = useState(null);
-  const [recent, setRecent] = useState(loadRecentRepos);
+  useEffect(() => {
+    dispatch(loadRuns());
+  }, [dispatch]);
 
   const open = (repo) => {
     navigate(repoPath(repo));
@@ -112,7 +120,7 @@ export default function Runs() {
       <AppHeader />
 
       <main className="runs-main">
-        <ProfileCard user={user} recentCount={recent.length} onLogout={logout} />
+        <ProfileCard user={user} recentCount={runs.length} onLogout={logout} />
 
         <div className="runs-content">
           <h1 className="runs-title">Мои разборы</h1>
@@ -153,71 +161,74 @@ export default function Runs() {
             </p>
           )}
 
-          {recent.length > 0 ? (
-            <section className="runs-card runs-history" aria-labelledby="runs-history-title">
-              <div className="runs-history__head">
-                <h2 id="runs-history-title" className="runs-history__title">
-                  Недавно открытые <span>{recent.length}</span>
+          {status === 'loading' && <p role="status">Загружаем историю разборов…</p>}
+
+          {status === 'failed' && (
+            <p role="alert">{historyError?.message ?? 'Не удалось загрузить историю разборов.'}</p>
+          )}
+
+          {status === 'succeeded' ? (
+            runs.length > 0 ? (
+              <section className="runs-card runs-history" aria-labelledby="runs-history-title">
+                <div className="runs-history__head">
+                  <h2 id="runs-history-title" className="runs-history__title">
+                    Недавно открытые <span>{runs.length}</span>
+                  </h2>
+
+                  <p className="runs-history__hint">История хранится на сервере</p>
+                </div>
+
+                <ul className="runs-history__list">
+                  {runs.map((run) => (
+                    <li key={run.id} className="runs-history__item">
+                      <div className="runs-history__repo">
+                        <span className="runs-history__name">
+                          {run.owner_login}/{run.name}
+                        </span>
+
+                        <span className="runs-history__date">
+                          {dateTimeFormat.format(new Date(run.completed_at ?? run.created_at))}
+                        </span>
+                      </div>
+
+                      <Button
+                        variant="outlined"
+                        color="inherit"
+                        onClick={() => open({ owner: run.owner_login, name: run.name })}
+                      >
+                        Открыть
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : (
+              <section className="runs-card runs-empty" aria-labelledby="runs-empty-title">
+                <h2 id="runs-empty-title" className="runs-empty__title">
+                  Разберём первый репозиторий
                 </h2>
 
-                <p className="runs-history__hint">Список хранится в этом браузере</p>
-              </div>
+                <p className="runs-empty__text">Вставьте ссылку выше или попробуйте на примере.</p>
 
-              <ul className="runs-history__list">
-                {recent.map((repo) => (
-                  <li key={`${repo.owner}/${repo.name}`} className="runs-history__item">
-                    <div className="runs-history__repo">
-                      <span className="runs-history__name">
+                <div className="runs-empty__examples">
+                  {EXAMPLES.map((repo) => (
+                    <button
+                      key={repo.name}
+                      type="button"
+                      className="runs-example"
+                      onClick={() => open(repo)}
+                    >
+                      <span className="runs-example__name">
                         {repo.owner}/{repo.name}
                       </span>
 
-                      <span className="runs-history__date">
-                        {dateTimeFormat.format(new Date(repo.openedAt))}
-                      </span>
-                    </div>
-
-                    <Button variant="outlined" color="inherit" onClick={() => open(repo)}>
-                      Открыть
-                    </Button>
-
-                    <button
-                      type="button"
-                      className="runs-history__remove"
-                      aria-label={`Убрать ${repo.owner}/${repo.name} из списка`}
-                      onClick={() => setRecent(forgetRepo(repo))}
-                    >
-                      ✕
+                      <span className="runs-example__note">{repo.note}</span>
                     </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : (
-            <section className="runs-card runs-empty" aria-labelledby="runs-empty-title">
-              <h2 id="runs-empty-title" className="runs-empty__title">
-                Разберём первый репозиторий
-              </h2>
-
-              <p className="runs-empty__text">Вставьте ссылку выше или попробуйте на примере.</p>
-
-              <div className="runs-empty__examples">
-                {EXAMPLES.map((repo) => (
-                  <button
-                    key={repo.name}
-                    type="button"
-                    className="runs-example"
-                    onClick={() => open(repo)}
-                  >
-                    <span className="runs-example__name">
-                      {repo.owner}/{repo.name}
-                    </span>
-
-                    <span className="runs-example__note">{repo.note}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
+                  ))}
+                </div>
+              </section>
+            )
+          ) : null}
         </div>
       </main>
     </div>

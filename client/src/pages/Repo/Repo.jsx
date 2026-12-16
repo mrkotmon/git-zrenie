@@ -14,6 +14,7 @@ import {
 } from '../../lib/commitStats.js';
 import { rememberRepo } from '../../lib/recentRepos.js';
 import { commitSelected, loadCommits, selectSelectedCommit } from '../../store/repoSlice.js';
+import { registerRun } from '../../store/runsSlice.js';
 import './Repo.css';
 
 const ERROR_TEXT = {
@@ -100,6 +101,8 @@ export default function Repo() {
   const { owner, name } = useParams();
   const dispatch = useDispatch();
   const { status, commits, error, key } = useSelector((state) => state.repo);
+  const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
+  const saveError = useSelector((state) => state.runs?.saveError);
   const selected = useSelector(selectSelectedCommit);
 
   useEffect(() => {
@@ -118,6 +121,10 @@ export default function Repo() {
   useEffect(() => {
     if (ready) rememberRepo({ owner, name });
   }, [ready, owner, name]);
+
+  useEffect(() => {
+    if (ready && isAuthenticated) dispatch(registerRun({ owner, name }));
+  }, [dispatch, ready, isAuthenticated, owner, name]);
 
   return (
     <div className="repo-page">
@@ -140,6 +147,11 @@ export default function Repo() {
       </AppHeader>
 
       <main className="repo-main">
+        {ready && saveError && (
+          <p className="repo-state repo-state--error" role="status">
+            GitHub временно недоступен. Разбор не попал в историю на сервере.
+          </p>
+        )}
         {(status === 'loading' || status === 'idle') && (
           <div className="repo-state" role="status">
             <CircularProgress size={32} color="inherit" />
