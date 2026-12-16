@@ -34,9 +34,9 @@ function renderCta() {
 
 describe('Cta', () => {
   it.each([
-    ['github.com/acme/payments-service/', '/repo/acme/payments-service'],
-    ['https://github.com/acme/app.git', '/repo/acme/app'],
-  ])('открывает страницу репозитория по ссылке %s', (link, path) => {
+    ['github.com/acme/payments-service/', '/repo/acme/payments-service/graph'],
+    ['https://github.com/acme/app.git', '/repo/acme/app/graph'],
+  ])('открывает граф репозитория по ссылке %s', (link, path) => {
     renderCta();
 
     fireEvent.change(screen.getByLabelText('Ссылка на репозиторий GitHub'), {

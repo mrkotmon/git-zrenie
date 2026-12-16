@@ -85,6 +85,18 @@ export default function BarChart({ data, label, height = 220 }) {
   const barsRef = useRef([]);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState(-1);
+  const [themeVersion, setThemeVersion] = useState(0);
+
+  // Canvas не следит за CSS-переменными сам — перерисовываем при смене темы на html.
+  useEffect(() => {
+    if (typeof MutationObserver === 'undefined') return undefined;
+    const observer = new MutationObserver(() => setThemeVersion((value) => value + 1));
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -110,7 +122,7 @@ export default function BarChart({ data, label, height = 220 }) {
       colors: readColors(canvas),
       activeIndex: hover,
     });
-  }, [data, width, height, hover]);
+  }, [data, width, height, hover, themeVersion]);
 
   const handleMove = (event) => {
     const rect = event.currentTarget.getBoundingClientRect();
