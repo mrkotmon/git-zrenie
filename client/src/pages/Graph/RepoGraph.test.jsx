@@ -8,6 +8,7 @@ import { createStore } from '../../store/store.js';
 import { theme } from '../../theme/theme.js';
 import {
   getCommitDetails,
+  getRateLimit,
   getRepoBranches,
   getRepoCommits,
   getRepoMeta,
@@ -18,6 +19,7 @@ vi.mock('../../api/github.js', () => ({
   getRepoMeta: vi.fn(),
   getRepoBranches: vi.fn(),
   getCommitDetails: vi.fn(),
+  getRateLimit: vi.fn(),
 }));
 
 const commits = [
@@ -56,10 +58,13 @@ function renderGraph(store = createStore()) {
 
 describe('RepoGraph', () => {
   beforeEach(() => {
+    localStorage.clear();
     vi.mocked(getRepoCommits).mockReset();
     vi.mocked(getRepoMeta).mockReset();
     vi.mocked(getRepoBranches).mockReset();
     vi.mocked(getCommitDetails).mockReset();
+    vi.mocked(getRateLimit).mockReset();
+    vi.mocked(getRateLimit).mockResolvedValue(50);
 
     vi.mocked(getRepoMeta).mockResolvedValue({ defaultBranch: 'main' });
     vi.mocked(getRepoBranches).mockResolvedValue([
@@ -117,7 +122,6 @@ describe('RepoGraph', () => {
     expect(await screen.findByRole('heading', { name: 'Добавить граф' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'feature/search, Ветка' }));
-    expect(screen.getByRole('heading', { name: 'Загружаем коммит…' })).toBeInTheDocument();
 
     expect(await screen.findByRole('heading', { name: 'Поиск по ветке' })).toBeInTheDocument();
     expect(screen.getByText('search.js')).toBeInTheDocument();

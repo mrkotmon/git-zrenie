@@ -56,6 +56,7 @@ function renderRepo(store = createStore()) {
 
 describe('Repo', () => {
   beforeEach(() => {
+    localStorage.clear();
     vi.mocked(getRepoCommits).mockReset();
   });
 
