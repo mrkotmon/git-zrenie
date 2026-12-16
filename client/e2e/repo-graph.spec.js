@@ -32,6 +32,9 @@ const branchDetails = {
 };
 
 test('ссылка на репозиторий открывает граф с данными репозитория', async ({ page }) => {
+  await page.route('https://api.github.com/rate_limit', (route) =>
+    route.fulfill({ json: { resources: { core: { remaining: 50 } } } }),
+  );
   await page.route('https://api.github.com/repos/acme/app**', async (route) => {
     const url = route.request().url();
 

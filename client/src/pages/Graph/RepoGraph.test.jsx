@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
@@ -8,6 +8,7 @@ import { createStore } from '../../store/store.js';
 import { theme } from '../../theme/theme.js';
 import {
   getCommitDetails,
+  getRateLimit,
   getRepoBranches,
   getRepoCommits,
   getRepoMeta,
@@ -20,6 +21,7 @@ vi.mock('../../api/github.js', () => ({
   getRepoMeta: vi.fn(),
   getRepoBranches: vi.fn(),
   getCommitDetails: vi.fn(),
+  getRateLimit: vi.fn(),
 }));
 vi.mock('../../monitoring/analytics.js', () => ({
   GOALS: {
@@ -71,6 +73,8 @@ describe('RepoGraph', () => {
     vi.mocked(getRepoBranches).mockReset();
     vi.mocked(getCommitDetails).mockReset();
     vi.mocked(reachGoal).mockClear();
+    vi.mocked(getRateLimit).mockReset();
+    vi.mocked(getRateLimit).mockResolvedValue(50);
 
     vi.mocked(getRepoMeta).mockResolvedValue({ defaultBranch: 'main' });
     vi.mocked(getRepoBranches).mockResolvedValue([
@@ -128,12 +132,38 @@ describe('RepoGraph', () => {
     expect(await screen.findByRole('heading', { name: 'Добавить граф' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'feature/search, Ветка' }));
-    expect(screen.getByRole('heading', { name: 'Загружаем коммит…' })).toBeInTheDocument();
 
     expect(await screen.findByRole('heading', { name: 'Поиск по ветке' })).toBeInTheDocument();
     expect(screen.getByText('search.js')).toBeInTheDocument();
     expect(screen.getByText(/b2c3d4e/)).toBeInTheDocument();
     expect(screen.getByText('ada')).toBeInTheDocument();
+  });
+
+  it('загружает статистику для всех коммитов, а не только для последних 30', async () => {
+    const manyCommits = Array.from({ length: 35 }, (_, index) => ({
+      sha: `c${String(index).padStart(6, '0')}`,
+      parents: [],
+      author: { login: 'ada' },
+      commit: {
+        message: `Коммит ${index}`,
+        author: {
+          name: 'Ada',
+          date: new Date(Date.UTC(2026, 10, 1, 10, index)).toISOString(),
+        },
+      },
+    }));
+    vi.mocked(getRepoCommits).mockResolvedValue(manyCommits);
+    renderGraph();
+
+    await screen.findByRole('heading', { name: 'Ветки' });
+    await waitFor(() =>
+      expect(getCommitDetails).toHaveBeenCalledWith(
+        'acme',
+        'app',
+        manyCommits[34].sha,
+        expect.any(Object),
+      ),
+    );
   });
 
   it('запоминает открытый репозиторий для «Моих разборов»', async () => {

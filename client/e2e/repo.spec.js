@@ -21,6 +21,9 @@ const commits = [
 test('ссылка с лендинга открывает граф, а вкладка «Обзор» — графики и детали коммита', async ({
   page,
 }) => {
+  await page.route('https://api.github.com/rate_limit', (route) =>
+    route.fulfill({ json: { resources: { core: { remaining: 50 } } } }),
+  );
   await page.route('https://api.github.com/repos/acme/app**', (route) => {
     const url = route.request().url();
 

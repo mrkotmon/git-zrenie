@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   getCommitDetails,
+  getRateLimit,
   getRepoBranches,
   getRepoCommits,
   getRepoMeta,
@@ -213,6 +214,7 @@ describe('getCommitDetails', () => {
       author: null,
       date: null,
       htmlUrl: null,
+      parents: [],
       additions: 5,
       deletions: 2,
       files: ['README.md'],
@@ -230,6 +232,7 @@ describe('getCommitDetails', () => {
         },
         author: { login: 'ada' },
         html_url: 'https://github.com/team/app/commit/a1b2c3d',
+        parents: [{ sha: 'def456' }],
         stats: { additions: 1, deletions: 0 },
         files: [],
       }),
@@ -240,6 +243,7 @@ describe('getCommitDetails', () => {
       author: 'ada',
       date: '2026-11-10T10:00:00Z',
       htmlUrl: 'https://github.com/team/app/commit/a1b2c3d',
+      parents: ['def456'],
     });
   });
 
@@ -284,5 +288,21 @@ describe('getCommitDetails', () => {
       code: GITHUB_ERROR.NOT_FOUND,
       status: 404,
     });
+  });
+});
+
+describe('getRateLimit', () => {
+  it('возвращает остаток лимита', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(mockResponse(200, { resources: { core: { remaining: 37 } } }));
+    await expect(getRateLimit({ fetchImpl })).resolves.toBe(37);
+  });
+
+  it('возвращает null, если лимит не удалось узнать', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(mockResponse(500, {}));
+    await expect(getRateLimit({ fetchImpl })).resolves.toBeNull();
+    const broken = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(getRateLimit({ fetchImpl: broken })).resolves.toBeNull();
   });
 });

@@ -67,3 +67,137 @@ export const SELECTED_COMMIT = {
   note: 'Слита в develop в спринте 5. Ветку можно удалить.',
   githubUrl: 'https://github.com/acme/payments-service/commit/062ef5a',
 };
+
+const SPRINT_DATES = [
+  ['2026-06-16', '2026-06-29'],
+  ['2026-06-30', '2026-07-13'],
+  ['2026-07-14', '2026-07-27'],
+  ['2026-07-28', '2026-08-10'],
+  ['2026-08-11', '2026-08-24'],
+  ['2026-08-25', '2026-09-07'],
+  ['2026-09-08', '2026-09-21'],
+  ['2026-09-22', '2026-10-05'],
+];
+
+const SPRINT_BRANCHES = [
+  ['main', 'feature/auth', 'main', 'feature/auth', 'main'],
+  ['main', 'develop', 'feature/auth', 'main', 'develop'],
+  ['main', 'hotfix/1.4.1', 'main', 'feature/search', 'main'],
+  ['main', 'develop', 'feature/search', 'main', 'hotfix/1.4.1', 'main'],
+  [
+    'main',
+    'develop',
+    'feature/search',
+    'feature/graph-v2',
+    'main',
+    'release/1.x',
+    'develop',
+    'main',
+  ],
+  ['main', 'release/1.x', 'develop', 'feature/search', 'main', 'feature/export'],
+  ['main', 'release/2.x', 'feature/export', 'main', 'release/2.x', 'main'],
+];
+
+const AUTHORS = [
+  'Анна Смирнова',
+  'Иван Петров',
+  'Мария Орлова',
+  'Олег Кузнецов',
+  'Дина Хабибуллина',
+];
+
+const UNMERGED_BRANCHES = new Set(['feature/graph-v2']);
+
+function findLatestBefore(list, date) {
+  let found = null;
+  for (const commit of list) {
+    if (Date.parse(commit.date) <= Date.parse(date)) found = commit;
+    else break;
+  }
+  return found;
+}
+
+function linkParents(commits) {
+  const byBranch = new Map();
+  for (const commit of commits) {
+    commit.parents = [];
+    if (!byBranch.has(commit.branch)) byBranch.set(commit.branch, []);
+    byBranch.get(commit.branch).push(commit);
+  }
+  for (const list of byBranch.values()) {
+    list.sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  }
+
+  const mainCommits = byBranch.get('main') ?? [];
+  mainCommits.forEach((commit, index) => {
+    if (index > 0) commit.parents.push(mainCommits[index - 1].sha);
+  });
+
+  for (const [branch, list] of byBranch) {
+    if (branch === 'main') continue;
+    list.forEach((commit, index) => {
+      if (index > 0) {
+        commit.parents.push(list[index - 1].sha);
+        return;
+      }
+      const forkFrom = findLatestBefore(mainCommits, commit.date);
+      if (forkFrom) commit.parents.push(forkFrom.sha);
+    });
+  }
+
+  for (const [branch, list] of byBranch) {
+    if (branch === 'main' || UNMERGED_BRANCHES.has(branch)) continue;
+    const head = list[list.length - 1];
+    const mergeInto = mainCommits.find((commit) => Date.parse(commit.date) > Date.parse(head.date));
+    if (mergeInto) mergeInto.parents.push(head.sha);
+  }
+}
+
+function buildDemoCommits() {
+  const commits = [];
+  let index = 0;
+
+  SPRINTS.forEach((sprint, sprintIndex) => {
+    const [from, to] = SPRINT_DATES[sprintIndex];
+    const start = Date.parse(`${from}T09:00:00Z`);
+    const end = Date.parse(`${to}T18:00:00Z`);
+    const branchList = SPRINT_BRANCHES[sprintIndex] ?? [];
+
+    for (let i = 0; i < sprint.commits; i += 1) {
+      const date = new Date(start + ((end - start) * (i + 0.5)) / sprint.commits).toISOString();
+      const changed = 30 + ((index * 137) % 550);
+      const removed = Math.round(changed * 0.28);
+      const branch = branchList[i] ?? 'main';
+      commits.push({
+        sha: (0x4a00000 + index * 7919).toString(16).padStart(7, '0'),
+        branch,
+        date,
+        added: changed - removed,
+        removed,
+        sprint: sprint.id,
+        message: `Обновление ветки ${branch}`,
+        author: AUTHORS[index % AUTHORS.length],
+        files: [`src/${branch.replace('/', '-')}.js`],
+      });
+      index += 1;
+    }
+  });
+
+  const selected = commits.find(
+    (commit) => commit.sprint === 'sprint-4' && commit.branch === 'feature/search',
+  );
+  if (selected) {
+    Object.assign(selected, {
+      sha: SELECTED_COMMIT.sha,
+      branch: SELECTED_COMMIT.branch,
+      date: '2026-08-08T12:00:00Z',
+      added: SELECTED_COMMIT.added,
+      removed: SELECTED_COMMIT.removed,
+    });
+  }
+
+  linkParents(commits);
+  return Object.freeze(commits.map((commit) => Object.freeze(commit)));
+}
+
+export const COMMITS = buildDemoCommits();
