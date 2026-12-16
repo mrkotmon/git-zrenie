@@ -1,21 +1,36 @@
 import { useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import BranchesPanel from './sections/BranchesPanel.jsx';
 import CommitPanel from './sections/CommitPanel.jsx';
 import GraphHeader from './sections/GraphHeader.jsx';
 import GraphStage from './sections/GraphStage.jsx';
 import GraphToolbar from './sections/GraphToolbar.jsx';
 import SprintsPanel from './sections/SprintsPanel.jsx';
-import { NODE_STYLES, SPRINTS, VIEWS } from './graphData.js';
+import { BRANCHES, NODE_STYLES, REPOSITORY, SELECTED_COMMIT, SPRINTS, VIEWS } from './graphData.js';
+import { themeChanged } from '../../store/uiSlice.js';
 import './Graph.css';
 
 const DEFAULT_CAMERA = { view: 'iso', yaw: 324, pitch: 36, zoom: 100 };
 
-export default function Graph() {
-  const [theme, setTheme] = useState('graphite');
+export default function Graph({
+  repository = REPOSITORY,
+  branches = BRANCHES,
+  sprints = SPRINTS,
+  commit = SELECTED_COMMIT,
+  mode = 'demo',
+  onBranchSelected,
+}) {
+  const dispatch = useDispatch();
+  const theme = useSelector((state) => state.ui.theme);
   const [nodeStyle, setNodeStyle] = useState('commits');
   const [shadows, setShadows] = useState(true);
   const [camera, setCamera] = useState(() => ({ ...DEFAULT_CAMERA }));
-  const [selectedBranch, setSelectedBranch] = useState('feature/search');
+  const preferredBranch =
+    branches.find((item) => item.name === 'feature/search')?.name ?? branches[0]?.name ?? null;
+  const [selectedBranch, setSelectedBranch] = useState(preferredBranch);
+  const activeBranch = branches.some((item) => item.name === selectedBranch)
+    ? selectedBranch
+    : preferredBranch;
   const [hiddenBranches, setHiddenBranches] = useState(() => new Set());
   const [selectedSprint, setSelectedSprint] = useState('all');
   const [showFiles, setShowFiles] = useState(false);
@@ -66,25 +81,34 @@ export default function Graph() {
     });
   };
 
-  const sprint = SPRINTS.find((item) => item.id === selectedSprint);
-  const sprintLabel = sprint ? sprint.label.toLowerCase() : 'все спринты';
+  const selectBranch = (name) => {
+    setSelectedBranch(name);
+    if (onBranchSelected) {
+      onBranchSelected(branches.find((item) => item.name === name) ?? { name });
+    }
+  };
+
+  const sprint = sprints.find((item) => item.id === selectedSprint);
+  const sprintLabel =
+    sprints.length === 0 ? 'все коммиты' : sprint ? sprint.label.toLowerCase() : 'все спринты';
   const nodeStyleLabel = NODE_STYLES.find((item) => item.id === nodeStyle).label.toLowerCase();
 
   return (
     <div className="graph-page" data-theme={theme}>
-      <GraphHeader />
+      <GraphHeader repository={repository} mode={mode} />
       <div className="graph-layout">
         <BranchesPanel
-          selectedBranch={selectedBranch}
+          branches={branches}
+          selectedBranch={activeBranch}
           hiddenBranches={hiddenBranches}
-          onSelectBranch={setSelectedBranch}
+          onSelectBranch={selectBranch}
           onToggleBranch={toggleBranchVisibility}
         />
 
         <main className="graph-main">
           <GraphToolbar
             theme={theme}
-            onThemeChange={setTheme}
+            onThemeChange={(next) => dispatch(themeChanged(next))}
             nodeStyle={nodeStyle}
             onNodeStyleChange={setNodeStyle}
             shadows={shadows}
@@ -111,10 +135,18 @@ export default function Graph() {
             onToggleExpanded={() => setExpanded((value) => !value)}
           />
 
-          <SprintsPanel selectedSprint={selectedSprint} onSelectSprint={setSelectedSprint} />
+          <SprintsPanel
+            sprints={sprints}
+            selectedSprint={selectedSprint}
+            onSelectSprint={setSelectedSprint}
+          />
         </main>
 
-        <CommitPanel showFiles={showFiles} onToggleFiles={() => setShowFiles((value) => !value)} />
+        <CommitPanel
+          commit={commit}
+          showFiles={showFiles}
+          onToggleFiles={() => setShowFiles((value) => !value)}
+        />
       </div>
     </div>
   );

@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import Graph from './Graph.jsx';
+import { createStore } from '../../store/store.js';
 
 function renderGraph() {
   return render(
-    <MemoryRouter>
-      <Graph />
-    </MemoryRouter>,
+    <Provider store={createStore()}>
+      <MemoryRouter>
+        <Graph />
+      </MemoryRouter>
+    </Provider>,
   );
 }
 

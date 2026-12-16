@@ -1,0 +1,31 @@
+.theme-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--gz-border);
+  border-radius: var(--gz-radius-control);
+  background: transparent;
+  color: var(--gz-text-secondary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.theme-switch:hover {
+  border-color: var(--gz-border-strong);
+  background: var(--gz-surface-raised);
+  color: var(--gz-text);
+}
+
+.theme-switch:focus-visible {
+  outline: 2px solid var(--gz-accent);
+  outline-offset: 3px;
+}

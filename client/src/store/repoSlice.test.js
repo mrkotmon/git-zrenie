@@ -1,15 +1,30 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStore } from './store.js';
-import { commitSelected, loadCommits, selectSelectedCommit } from './repoSlice.js';
-import { getRepoCommits } from '../api/github.js';
+import {
+  branchSelected,
+  commitSelected,
+  loadCommitDetails,
+  loadCommits,
+  loadRepoMeta,
+  selectSelectedCommit,
+} from './repoSlice.js';
+import { getCommitDetails, getRepoBranches, getRepoCommits, getRepoMeta } from '../api/github.js';
 
-vi.mock('../api/github.js', () => ({ getRepoCommits: vi.fn() }));
+vi.mock('../api/github.js', () => ({
+  getRepoCommits: vi.fn(),
+  getRepoMeta: vi.fn(),
+  getRepoBranches: vi.fn(),
+  getCommitDetails: vi.fn(),
+}));
 
 const commits = [{ sha: 'a1' }, { sha: 'b2' }];
 
 describe('repoSlice', () => {
   beforeEach(() => {
     vi.mocked(getRepoCommits).mockReset();
+    vi.mocked(getRepoMeta).mockReset();
+    vi.mocked(getRepoBranches).mockReset();
+    vi.mocked(getCommitDetails).mockReset();
   });
 
   it('загружает коммиты и запоминает репозиторий', async () => {
@@ -70,5 +85,71 @@ describe('repoSlice', () => {
     expect(selectSelectedCommit(store.getState())).toEqual({ sha: 'b2' });
     store.dispatch(commitSelected('нет такого'));
     expect(selectSelectedCommit(store.getState())).toBeNull();
+  });
+
+  it('запоминает выбранную ветку и сбрасывает её при загрузке другого репозитория', async () => {
+    vi.mocked(getRepoCommits).mockResolvedValue(commits);
+    const store = createStore();
+
+    store.dispatch(branchSelected('main'));
+    expect(store.getState().repo.selectedBranch).toBe('main');
+
+    await store.dispatch(loadCommits({ owner: 'acme', name: 'app' }));
+    expect(store.getState().repo.selectedBranch).toBeNull();
+  });
+
+  it('загружает ветки и основную ветку репозитория', async () => {
+    vi.mocked(getRepoMeta).mockResolvedValue({ defaultBranch: 'main' });
+    vi.mocked(getRepoBranches).mockResolvedValue([{ name: 'main', sha: 'a1' }]);
+    const store = createStore();
+
+    await store.dispatch(loadRepoMeta({ owner: 'acme', name: 'app' }));
+
+    expect(store.getState().repo).toMatchObject({
+      metaStatus: 'succeeded',
+      defaultBranch: 'main',
+      branches: [{ name: 'main', sha: 'a1' }],
+    });
+  });
+
+  it('сохраняет ошибку загрузки веток', async () => {
+    vi.mocked(getRepoMeta).mockRejectedValue(
+      Object.assign(new Error('Нет сети'), { code: 'network' }),
+    );
+    vi.mocked(getRepoBranches).mockResolvedValue([]);
+    const store = createStore();
+
+    await store.dispatch(loadRepoMeta({ owner: 'acme', name: 'app' }));
+
+    expect(store.getState().repo.metaStatus).toBe('failed');
+    expect(store.getState().repo.metaError).toEqual({ code: 'network', message: 'Нет сети' });
+  });
+
+  it('загружает детали выбранного коммита', async () => {
+    vi.mocked(getCommitDetails).mockResolvedValue({
+      message: 'Добавить граф',
+      author: 'ada',
+      date: '2026-11-10T10:00:00Z',
+      htmlUrl: 'https://github.com/acme/app/commit/a1b2c3d',
+      additions: 3,
+      deletions: 1,
+      files: ['a.js'],
+    });
+    const store = createStore();
+
+    await store.dispatch(loadCommitDetails({ owner: 'acme', name: 'app', sha: 'a1b2c3d' }));
+
+    expect(store.getState().repo.details).toEqual({
+      sha: 'a1b2c3d',
+      status: 'succeeded',
+      message: 'Добавить граф',
+      author: 'ada',
+      date: '2026-11-10T10:00:00Z',
+      htmlUrl: 'https://github.com/acme/app/commit/a1b2c3d',
+      additions: 3,
+      deletions: 1,
+      files: ['a.js'],
+      error: null,
+    });
   });
 });

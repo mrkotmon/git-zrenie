@@ -63,7 +63,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #6ea8fe;
+  color: var(--gz-info);
   font-family: 'IBM Plex Mono', ui-monospace, monospace;
   font-size: 14px;
   text-decoration: none;
@@ -156,7 +156,7 @@
 
 .runs-search__error {
   margin: -8px 0 0;
-  color: #ff8a80;
+  color: var(--gz-danger);
   font-size: 14px;
 }
 

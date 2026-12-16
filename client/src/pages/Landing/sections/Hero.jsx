@@ -37,10 +37,9 @@ export default function Hero() {
               variant="outlined"
               color="inherit"
               size="large"
-              component={RouterLink}
-              to="/graph"
+              href="#cta"
             >
-              Посмотреть демо
+              Попробовать
               <span className="hero__arrow" aria-hidden="true">
                 →
               </span>

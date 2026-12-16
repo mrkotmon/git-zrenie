@@ -5,6 +5,7 @@ import { Button, Drawer, IconButton } from '@mui/material';
 import logoUrl from '../../../assets/icons/logo.svg';
 import BurgerIcon from '../../../components/icons/BurgerIcon.jsx';
 import GithubIcon from '../../../components/icons/GithubIcon.jsx';
+import ThemeSwitch from '../../../components/ThemeSwitch.jsx';
 import UserMenu from '../../../components/UserMenu.jsx';
 
 const NAV_ITEMS = [
@@ -33,6 +34,7 @@ export default function Header() {
           ))}
         </nav>
         <div className="header__actions">
+          <ThemeSwitch className="header__theme" />
           <UserMenu className="header__login" />
           <IconButton
             className="header__burger"
@@ -50,6 +52,7 @@ export default function Header() {
               {item.label}
             </a>
           ))}
+          <ThemeSwitch className="drawer__theme" />
           <Button
             className="drawer__login"
             variant="outlined"
