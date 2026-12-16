@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { createDb, migrate } from '../src/db.js';
+import { findUserById } from '../src/users.js';
 
 const config = { sessionSecret: 'test-secret-test-secret-test-secret', production: false };
 
@@ -137,6 +138,10 @@ describe('вход через GitHub', () => {
 });
 
 describe('сессия', () => {
+  it('возвращает null, если пользователь не найден по id', async () => {
+    await expect(findUserById(db, 999)).resolves.toBeNull();
+  });
+
   it('/api/auth/me возвращает пользователя из базы по cookie', async () => {
     const cookie = sessionCookie(await login());
     const response = await app.inject({

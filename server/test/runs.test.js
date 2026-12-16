@@ -201,4 +201,28 @@ describe('история разборов API', () => {
     const count = await db.query('SELECT count(*)::int AS count FROM runs');
     expect(count.rows[0].count).toBe(0);
   });
+
+  it('возвращает ошибку сохранения, если база отклоняет запись разбора', async () => {
+    const cookie = await login();
+    const originalQuery = db.query.bind(db);
+    const query = vi.spyOn(db, 'query');
+    query.mockImplementation((sql, params) => {
+      if (typeof sql === 'string' && sql.includes('INSERT INTO runs'))
+        return Promise.reject(new Error('database unavailable'));
+      return originalQuery(sql, params);
+    });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/runs',
+      headers: { cookie },
+      payload: { owner: 'octocat', name: 'database-error' },
+    });
+
+    expect(response.statusCode).toBe(500);
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO runs'),
+      expect.any(Array),
+    );
+  });
 });
