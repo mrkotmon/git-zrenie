@@ -6,6 +6,7 @@ import logoUrl from '../../assets/icons/logo.svg';
 import GithubIcon from '../../components/icons/GithubIcon.jsx';
 import { AUTH_ENDPOINTS, exchangeGithubCode, fetchCurrentUserApi } from '../../lib/authApi.js';
 import { setUser, setInitialized } from '../../store/authSlice.js';
+import { GOALS, reachGoal } from '../../monitoring/analytics.js';
 import './Login.css';
 
 const PERMISSIONS = [
@@ -62,6 +63,7 @@ export default function Login() {
       exchangeGithubCode(code, state)
         .then((data) => {
           dispatch(setUser(data.user));
+          reachGoal(GOALS.LOGIN_SUCCESS);
           // Убираем code из адреса, чтобы при обновлении страницы не отправлять его снова
           window.history.replaceState({}, document.title, window.location.pathname);
         })
@@ -134,6 +136,7 @@ export default function Login() {
               className="login__oauth"
               component="a"
               href={AUTH_ENDPOINTS.githubStart}
+              onClick={() => reachGoal(GOALS.LOGIN_START)}
               variant="contained"
               color="inherit"
               startIcon={<GithubIcon size={20} />}

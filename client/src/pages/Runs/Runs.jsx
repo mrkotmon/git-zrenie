@@ -8,6 +8,7 @@ import GithubIcon from '../../components/icons/GithubIcon.jsx';
 import { forgetRepo, loadRecentRepos } from '../../lib/recentRepos.js';
 import { parseRepoInput, repoPath } from '../../lib/repoInput.js';
 import { requestLogout } from '../../store/authSlice.js';
+import { GOALS, reachGoal } from '../../monitoring/analytics.js';
 import './Runs.css';
 
 const EXAMPLES = [
@@ -99,6 +100,7 @@ export default function Runs() {
       return;
     }
 
+    reachGoal(GOALS.REPO_SUBMIT, { source: 'runs' });
     open(repo);
   };
 

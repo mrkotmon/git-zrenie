@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -6,6 +6,12 @@ import { ThemeProvider } from '@mui/material/styles';
 import Cta from './Cta.jsx';
 import { createStore } from '../../../store/store.js';
 import { theme } from '../../../theme/theme.js';
+import { reachGoal } from '../../../monitoring/analytics.js';
+
+vi.mock('../../../monitoring/analytics.js', () => ({
+  GOALS: { REPO_SUBMIT: 'repo_submit' },
+  reachGoal: vi.fn(),
+}));
 
 function CurrentPath() {
   return <p data-testid="path">{useLocation().pathname}</p>;
@@ -39,6 +45,7 @@ describe('Cta', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Разобрать' }));
 
     expect(screen.getByTestId('path')).toHaveTextContent(path);
+    expect(reachGoal).toHaveBeenCalledWith('repo_submit', { source: 'landing' });
   });
 
   it('остаётся на месте и показывает ошибку для неверной ссылки', () => {
