@@ -6,6 +6,7 @@ export default function BranchesPanel({
   hiddenBranches,
   onSelectBranch,
   onToggleBranch,
+  branches = BRANCHES,
 }) {
   return (
     <aside className="branches" aria-labelledby="branches-title">
@@ -17,7 +18,7 @@ export default function BranchesPanel({
       </div>
 
       <ul className="branches__list">
-        {BRANCHES.map((branch) => {
+        {branches.map((branch) => {
           const isHidden = hiddenBranches.has(branch.name);
           const isSelected = selectedBranch === branch.name;
 

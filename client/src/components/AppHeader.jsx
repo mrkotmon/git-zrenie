@@ -1,6 +1,7 @@
 import { Link, NavLink } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import logoUrl from '../assets/icons/logo.svg';
+import ThemeSwitch from './ThemeSwitch.jsx';
 import UserMenu from './UserMenu.jsx';
 import './AppHeader.css';
 
@@ -22,6 +23,7 @@ export default function AppHeader({ children }) {
         </nav>
       )}
       <div className="app-header__middle">{children}</div>
+      <ThemeSwitch />
       <UserMenu />
     </header>
   );

@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getRepoCommits, GitHubApiError, GITHUB_ERROR } from './github.js';
+import {
+  getCommitDetails,
+  getRepoBranches,
+  getRepoCommits,
+  getRepoMeta,
+  GitHubApiError,
+  GITHUB_ERROR,
+} from './github.js';
 
 const sampleCommit = {
   sha: 'abc123',
@@ -143,5 +150,139 @@ describe('P3.17: getRepoCommits', () => {
       GitHubApiError,
     );
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('getRepoMeta', () => {
+  it('возвращает основную ветку', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(mockResponse(200, { default_branch: 'main' }));
+
+    await expect(getRepoMeta('team', 'app', { fetchImpl })).resolves.toEqual({
+      defaultBranch: 'main',
+    });
+    expect(fetchImpl.mock.calls[0][0]).toBe('https://api.github.com/repos/team/app');
+  });
+
+  it('отклоняет ответ без default_branch', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(mockResponse(200, {}));
+    await expect(getRepoMeta('team', 'app', { fetchImpl })).rejects.toMatchObject({
+      code: GITHUB_ERROR.INVALID_RESPONSE,
+    });
+  });
+});
+
+describe('getRepoBranches', () => {
+  it('возвращает имя и sha последнего коммита ветки', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      mockResponse(200, [
+        { name: 'main', commit: { sha: 'a1' } },
+        { name: 'feature/x', commit: { sha: 'b2' } },
+      ]),
+    );
+
+    await expect(getRepoBranches('team', 'app', { fetchImpl })).resolves.toEqual([
+      { name: 'main', sha: 'a1' },
+      { name: 'feature/x', sha: 'b2' },
+    ]);
+    expect(fetchImpl.mock.calls[0][0]).toBe(
+      'https://api.github.com/repos/team/app/branches?per_page=100',
+    );
+  });
+
+  it('отклоняет ответ, который не является списком веток', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(mockResponse(200, {}));
+    await expect(getRepoBranches('team', 'app', { fetchImpl })).rejects.toMatchObject({
+      code: GITHUB_ERROR.INVALID_RESPONSE,
+    });
+  });
+});
+
+describe('getCommitDetails', () => {
+  const sha = 'a1b2c3d';
+
+  it('возвращает статистику и список файлов коммита', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      mockResponse(200, {
+        stats: { additions: 5, deletions: 2 },
+        files: [{ filename: 'README.md' }],
+      }),
+    );
+
+    await expect(getCommitDetails('team', 'app', sha, { fetchImpl })).resolves.toEqual({
+      message: '',
+      author: null,
+      date: null,
+      htmlUrl: null,
+      additions: 5,
+      deletions: 2,
+      files: ['README.md'],
+    });
+    expect(fetchImpl.mock.calls[0][0]).toBe(`https://api.github.com/repos/team/app/commits/${sha}`);
+  });
+
+  it('возвращает автора, дату, сообщение и ссылку на коммит', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      mockResponse(200, {
+        commit: {
+          message: 'Добавить граф',
+          author: { name: 'Ada', date: '2026-11-10T10:00:00Z' },
+          committer: { date: '2026-11-11T10:00:00Z' },
+        },
+        author: { login: 'ada' },
+        html_url: 'https://github.com/team/app/commit/a1b2c3d',
+        stats: { additions: 1, deletions: 0 },
+        files: [],
+      }),
+    );
+
+    await expect(getCommitDetails('team', 'app', sha, { fetchImpl })).resolves.toMatchObject({
+      message: 'Добавить граф',
+      author: 'ada',
+      date: '2026-11-10T10:00:00Z',
+      htmlUrl: 'https://github.com/team/app/commit/a1b2c3d',
+    });
+  });
+
+  it('использует имя автора и дату коммиттера, если других данных нет', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      mockResponse(200, {
+        commit: {
+          message: 'Без аккаунта',
+          author: { name: 'Ada' },
+          committer: { date: '2026-11-12T10:00:00Z' },
+        },
+        stats: { additions: 1, deletions: 0 },
+      }),
+    );
+
+    await expect(getCommitDetails('team', 'app', sha, { fetchImpl })).resolves.toMatchObject({
+      message: 'Без аккаунта',
+      author: 'Ada',
+      date: '2026-11-12T10:00:00Z',
+      htmlUrl: null,
+    });
+  });
+
+  it('проверяет sha до запроса', async () => {
+    const fetchImpl = vi.fn();
+    await expect(getCommitDetails('team', 'app', '../bad', { fetchImpl })).rejects.toMatchObject({
+      code: GITHUB_ERROR.INVALID_REPOSITORY,
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('отклоняет ответ без статистики', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(mockResponse(200, {}));
+    await expect(getCommitDetails('team', 'app', sha, { fetchImpl })).rejects.toMatchObject({
+      code: GITHUB_ERROR.INVALID_RESPONSE,
+    });
+  });
+
+  it('сообщает о ненайденном коммите', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(mockResponse(404, {}));
+    await expect(getCommitDetails('team', 'app', sha, { fetchImpl })).rejects.toMatchObject({
+      code: GITHUB_ERROR.NOT_FOUND,
+      status: 404,
+    });
   });
 });

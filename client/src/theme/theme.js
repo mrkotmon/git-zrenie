@@ -2,117 +2,211 @@ import { createTheme } from '@mui/material/styles';
 
 export const FONT_FAMILY = "'IBM Plex Sans Variable', 'IBM Plex Sans', system-ui, sans-serif";
 
-/**
- * Токены дизайна: значения вытащены из макета landing.png (2x).
- * CSS получает их через переменные --gz-*, которые ставит CssBaseline.
- */
-export const tokens = {
-  bg: '#0f1115',
-  surface: '#15181e',
-  surfaceRaised: '#1a1e27',
-  surfaceHero: '#101318',
-  border: '#272c36',
-  borderStrong: '#3a4150',
-  text: '#ffffff',
-  textSecondary: '#9ba2ac',
-  textMuted: '#7b828c',
-  accent: '#d0302a',
-  accentHover: '#b82823',
-  ctaBg: '#1a1214',
-  footer: '#000000',
+export const DEFAULT_THEME = 'graphite';
+
+export const PALETTES = {
+  graphite: {
+    id: 'graphite',
+    label: 'Графит',
+    mode: 'dark',
+    bg: '#0f1115',
+    surface: '#15181e',
+    surfaceRaised: '#1a1e27',
+    surface3: '#202633',
+    surfaceHero: '#101318',
+    border: '#272c36',
+    borderStrong: '#3a4150',
+    text: '#ffffff',
+    textSecondary: '#9ba2ac',
+    textMuted: '#7b828c',
+    accent: '#d0302a',
+    accentHover: '#b82823',
+    accentSoft: 'rgba(208, 48, 42, 0.14)',
+    stage: '#0b0e13',
+    grid: 'rgba(255, 255, 255, 0.04)',
+    success: '#4bc58a',
+    warning: '#e0a63d',
+    danger: '#ff6b63',
+    info: '#4c8ff0',
+    ctaBg: '#1a1214',
+    footer: '#000000',
+  },
+  paper: {
+    id: 'paper',
+    label: 'Бумага',
+    mode: 'light',
+    bg: '#f1ece3',
+    surface: '#fbf8f1',
+    surfaceRaised: '#f6f1e8',
+    surface3: '#ece5d8',
+    surfaceHero: '#f7f2e8',
+    border: '#ddd3c2',
+    borderStrong: '#c8bba6',
+    text: '#20242b',
+    textSecondary: '#5d6470',
+    textMuted: '#887f70',
+    accent: '#c0392b',
+    accentHover: '#a93226',
+    accentSoft: 'rgba(192, 57, 43, 0.1)',
+    stage: '#f7f2e8',
+    grid: 'rgba(32, 36, 43, 0.06)',
+    success: '#2f8f61',
+    warning: '#a77719',
+    danger: '#b83b31',
+    info: '#2f6fb3',
+    ctaBg: '#f7e5e1',
+    footer: '#fbf8f1',
+  },
+  blueprint: {
+    id: 'blueprint',
+    label: 'Чертёж',
+    mode: 'dark',
+    bg: '#07131f',
+    surface: '#0b1c2d',
+    surfaceRaised: '#10253a',
+    surface3: '#163149',
+    surfaceHero: '#081725',
+    border: '#1d3b58',
+    borderStrong: '#2d5278',
+    text: '#e9f2ff',
+    textSecondary: '#9db4ce',
+    textMuted: '#7390ad',
+    accent: '#4d8fd6',
+    accentHover: '#67a4e4',
+    accentSoft: 'rgba(77, 143, 214, 0.16)',
+    stage: '#081725',
+    grid: 'rgba(130, 180, 230, 0.08)',
+    success: '#46c78e',
+    warning: '#d9ad4b',
+    danger: '#f07b72',
+    info: '#6aa8e8',
+    ctaBg: '#0b1a2e',
+    footer: '#050d18',
+  },
 };
 
-export const theme = createTheme({
-  palette: {
-    mode: 'dark',
-    primary: { main: tokens.accent, contrastText: tokens.text },
-    background: { default: tokens.bg, paper: tokens.surface },
-    text: { primary: tokens.text, secondary: tokens.textSecondary },
-    divider: tokens.border,
-  },
-  typography: {
-    fontFamily: FONT_FAMILY,
-  },
-  shape: {
-    borderRadius: 12,
-  },
-  components: {
-    MuiButton: {
-      defaultProps: { disableElevation: true },
-      styleOverrides: {
-        root: {
-          textTransform: 'none',
-          fontWeight: 600,
-          fontFamily: FONT_FAMILY,
-          borderRadius: 8,
-          letterSpacing: 0,
-        },
-        sizeLarge: { height: 52, padding: '0 24px', fontSize: 16 },
-        sizeMedium: { height: 40, padding: '0 18px', fontSize: 15 },
-        containedPrimary: {
-          backgroundColor: tokens.accent,
-          '&:hover': { backgroundColor: tokens.accentHover },
-        },
-        outlinedPrimary: {
-          borderColor: 'rgba(208, 48, 42, 0.6)',
-          color: tokens.text,
-          '&:hover': {
-            borderColor: tokens.accent,
-            backgroundColor: 'rgba(208, 48, 42, 0.12)',
+export const THEME_IDS = Object.keys(PALETTES);
+
+export const tokens = PALETTES[DEFAULT_THEME];
+
+function cssVariables(palette) {
+  return {
+    '--gz-bg': palette.bg,
+    '--gz-surface': palette.surface,
+    '--gz-surface-raised': palette.surfaceRaised,
+    '--gz-surface-3': palette.surface3,
+    '--gz-surface-hero': palette.surfaceHero,
+    '--gz-border': palette.border,
+    '--gz-border-strong': palette.borderStrong,
+    '--gz-text': palette.text,
+    '--gz-text-secondary': palette.textSecondary,
+    '--gz-text-muted': palette.textMuted,
+    '--gz-accent': palette.accent,
+    '--gz-accent-hover': palette.accentHover,
+    '--gz-accent-soft': palette.accentSoft,
+    '--gz-stage': palette.stage,
+    '--gz-grid': palette.grid,
+    '--gz-success': palette.success,
+    '--gz-warning': palette.warning,
+    '--gz-danger': palette.danger,
+    '--gz-info': palette.info,
+    '--gz-cta-bg': palette.ctaBg,
+    '--gz-cta-border': palette.accentSoft,
+    '--gz-footer': palette.footer,
+    '--gz-container': '1328px',
+    '--gz-radius-card': '16px',
+    '--gz-radius-panel': '12px',
+    '--gz-radius-control': '8px',
+  };
+}
+
+export function createAppTheme(themeName = DEFAULT_THEME) {
+  const palette = PALETTES[themeName] ?? PALETTES[DEFAULT_THEME];
+
+  return createTheme({
+    palette: {
+      mode: palette.mode,
+      primary: { main: palette.accent, contrastText: '#ffffff' },
+      background: { default: palette.bg, paper: palette.surface },
+      text: { primary: palette.text, secondary: palette.textSecondary },
+      divider: palette.border,
+      success: { main: palette.success },
+      warning: { main: palette.warning },
+      error: { main: palette.danger },
+      info: { main: palette.info },
+    },
+    typography: {
+      fontFamily: FONT_FAMILY,
+    },
+    shape: {
+      borderRadius: 12,
+    },
+    components: {
+      MuiButton: {
+        defaultProps: { disableElevation: true },
+        styleOverrides: {
+          root: {
+            textTransform: 'none',
+            fontWeight: 600,
+            fontFamily: FONT_FAMILY,
+            borderRadius: 8,
+            letterSpacing: 0,
+          },
+          sizeLarge: { height: 52, padding: '0 24px', fontSize: 16 },
+          sizeMedium: { height: 40, padding: '0 18px', fontSize: 15 },
+          containedPrimary: {
+            backgroundColor: palette.accent,
+            '&:hover': { backgroundColor: palette.accentHover },
+          },
+          outlinedPrimary: {
+            borderColor: palette.accent,
+            color: palette.text,
+            '&:hover': {
+              borderColor: palette.accentHover,
+              backgroundColor: palette.accentSoft,
+            },
+          },
+          outlinedInherit: {
+            borderColor: palette.border,
+            color: palette.text,
+            '&:hover': {
+              borderColor: palette.borderStrong,
+              backgroundColor: palette.surfaceRaised,
+            },
           },
         },
-        outlinedInherit: {
-          borderColor: tokens.border,
-          color: tokens.text,
-          '&:hover': { borderColor: tokens.borderStrong, backgroundColor: tokens.surfaceRaised },
+      },
+      MuiIconButton: {
+        styleOverrides: {
+          root: {
+            color: palette.text,
+            '&:hover': { backgroundColor: palette.surfaceRaised },
+          },
+        },
+      },
+      MuiDrawer: {
+        styleOverrides: {
+          paper: { backgroundColor: palette.surfaceHero, backgroundImage: 'none' },
+        },
+      },
+      MuiCssBaseline: {
+        styleOverrides: {
+          ':root': cssVariables(palette),
+          html: { scrollBehavior: 'smooth', colorScheme: palette.mode },
+          body: {
+            margin: 0,
+            backgroundColor: palette.bg,
+            color: palette.text,
+            fontFamily: FONT_FAMILY,
+            WebkitFontSmoothing: 'antialiased',
+            MozOsxFontSmoothing: 'grayscale',
+          },
+          'section[id]': { scrollMarginTop: '96px' },
+          '::selection': { backgroundColor: palette.accentSoft },
         },
       },
     },
-    MuiIconButton: {
-      styleOverrides: {
-        root: {
-          color: tokens.text,
-          '&:hover': { backgroundColor: tokens.surfaceRaised },
-        },
-      },
-    },
-    MuiDrawer: {
-      styleOverrides: {
-        paper: { backgroundColor: tokens.surfaceHero, backgroundImage: 'none' },
-      },
-    },
-    MuiCssBaseline: {
-      styleOverrides: {
-        ':root': {
-          '--gz-bg': tokens.bg,
-          '--gz-surface': tokens.surface,
-          '--gz-surface-raised': tokens.surfaceRaised,
-          '--gz-surface-hero': tokens.surfaceHero,
-          '--gz-border': tokens.border,
-          '--gz-border-strong': tokens.borderStrong,
-          '--gz-text': tokens.text,
-          '--gz-text-secondary': tokens.textSecondary,
-          '--gz-text-muted': tokens.textMuted,
-          '--gz-accent': tokens.accent,
-          '--gz-cta-bg': tokens.ctaBg,
-          '--gz-footer': tokens.footer,
-          '--gz-container': '1328px',
-          '--gz-radius-card': '16px',
-          '--gz-radius-panel': '12px',
-          '--gz-radius-control': '8px',
-        },
-        html: { scrollBehavior: 'smooth' },
-        body: {
-          margin: 0,
-          backgroundColor: tokens.bg,
-          color: tokens.text,
-          fontFamily: FONT_FAMILY,
-          WebkitFontSmoothing: 'antialiased',
-          MozOsxFontSmoothing: 'grayscale',
-        },
-        'section[id]': { scrollMarginTop: '96px' },
-        '::selection': { backgroundColor: 'rgba(208, 48, 42, 0.4)' },
-      },
-    },
-  },
-});
+  });
+}
+
+export const theme = createAppTheme(DEFAULT_THEME);

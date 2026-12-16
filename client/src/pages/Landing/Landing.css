@@ -29,7 +29,7 @@ button:focus-visible {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(15, 17, 21, 0.9);
+  background: var(--gz-bg);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--gz-border);
 }
@@ -82,13 +82,13 @@ button:focus-visible {
 }
 
 .header__login.MuiButton-root {
-  border-color: rgba(208, 48, 42, 0.6);
+  border-color: color-mix(in srgb, var(--gz-accent) 60%, transparent);
   color: var(--gz-text);
 }
 
 .header__login.MuiButton-root:hover {
   border-color: var(--gz-accent);
-  background: rgba(208, 48, 42, 0.12);
+  background: var(--gz-accent-soft);
 }
 
 .header__burger.MuiIconButton-root {
@@ -110,6 +110,11 @@ button:focus-visible {
   color: var(--gz-text);
   font-size: 18px;
   text-decoration: none;
+}
+
+.drawer__theme {
+  width: 100%;
+  margin-top: 16px;
 }
 
 .drawer__login {
@@ -139,9 +144,9 @@ button:focus-visible {
   gap: 8px;
   margin: 0;
   padding: 6px 12px;
-  border: 1px solid rgba(208, 48, 42, 0.55);
+  border: 1px solid color-mix(in srgb, var(--gz-accent) 55%, transparent);
   border-radius: 6px;
-  background: rgba(208, 48, 42, 0.08);
+  background: var(--gz-accent-soft);
   color: var(--gz-accent);
   font-size: 13px;
   font-weight: 500;
@@ -499,7 +504,7 @@ button:focus-visible {
 
 .cta__card {
   padding: 64px 32px;
-  border: 1px solid rgba(208, 48, 42, 0.28);
+  border: 1px solid var(--gz-cta-border);
   border-radius: 20px;
   background: var(--gz-cta-bg);
   text-align: center;
@@ -566,7 +571,7 @@ button:focus-visible {
 
 .cta__error {
   margin: 12px 0 0;
-  color: #ff7b74;
+  color: var(--gz-danger);
   font-size: 14px;
 }
 
@@ -701,6 +706,10 @@ button:focus-visible {
 
   .hero__title {
     margin: 24px 0 20px;
+  }
+
+  .header__theme {
+    display: none;
   }
 
   .hero__actions .MuiButton-root {

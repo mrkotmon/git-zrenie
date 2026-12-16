@@ -28,8 +28,19 @@
   color: var(--gz-text-muted);
 }
 
-.repo-header__github {
+.repo-header__graph {
   margin-left: auto;
+  color: var(--gz-text-secondary);
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.repo-header__graph:hover {
+  color: var(--gz-text);
+}
+
+.repo-header__github {
   color: var(--gz-text-secondary);
   font-size: 14px;
   white-space: nowrap;
