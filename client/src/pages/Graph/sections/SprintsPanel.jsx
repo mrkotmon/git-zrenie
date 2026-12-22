@@ -1,6 +1,8 @@
 import { SPRINTS } from '../graphData.js';
 
-export default function SprintsPanel({ selectedSprint, onSelectSprint }) {
+export default function SprintsPanel({ selectedSprint, onSelectSprint, sprints = SPRINTS }) {
+  if (sprints.length === 0) return null;
+
   return (
     <section className="sprints" aria-label="Фильтр по спринтам">
       <button
@@ -12,7 +14,7 @@ export default function SprintsPanel({ selectedSprint, onSelectSprint }) {
         Все
       </button>
 
-      {SPRINTS.map((sprint) => (
+      {sprints.map((sprint) => (
         <button
           key={sprint.id}
           type="button"

@@ -13,16 +13,10 @@ import {
   summarize,
 } from '../../lib/commitStats.js';
 import { rememberRepo } from '../../lib/recentRepos.js';
+import { REPO_ERROR_FALLBACK, REPO_ERROR_TEXT } from '../../lib/repoErrors.js';
 import { commitSelected, loadCommits, selectSelectedCommit } from '../../store/repoSlice.js';
 import { GOALS, reachGoal } from '../../monitoring/analytics.js';
 import './Repo.css';
-
-const ERROR_TEXT = {
-  not_found: 'Репозиторий не найден. Проверьте ссылку или откройте публичный репозиторий.',
-  rate_limit: 'GitHub временно ограничил запросы без входа. Попробуйте через несколько минут.',
-  network: 'Нет связи с GitHub. Проверьте подключение к интернету.',
-  invalid_repository: 'Некорректное имя владельца или репозитория.',
-};
 
 const UNIT_TEXT = { day: 'по дням', week: 'по неделям', month: 'по месяцам' };
 
@@ -136,6 +130,9 @@ export default function Repo() {
             <span className="repo-header__slash">/</span>
             <strong>{name}</strong>
           </h1>
+          <Link className="repo-header__graph" to={`/repo/${owner}/${name}/graph`}>
+            Граф 2.5D
+          </Link>
           <a
             className="repo-header__github"
             href={`https://github.com/${owner}/${name}`}
@@ -157,7 +154,7 @@ export default function Repo() {
 
         {status === 'failed' && (
           <div className="repo-state repo-state--error" role="alert">
-            <p>{ERROR_TEXT[error?.code] ?? 'Не удалось загрузить коммиты. Попробуйте ещё раз.'}</p>
+            <p>{REPO_ERROR_TEXT[error?.code] ?? REPO_ERROR_FALLBACK}</p>
             <div className="repo-state__actions">
               <Button variant="contained" onClick={retry}>
                 Попробовать снова

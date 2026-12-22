@@ -15,16 +15,33 @@ test('на странице графа переключается тема', asy
   await page.getByRole('button', { name: 'Бумага' }).click();
 
   await expect(page.locator('.graph-page')).toHaveAttribute('data-theme', 'paper');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
   await expect(page.getByRole('button', { name: 'Бумага' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
 });
 
-test('демо с лендинга открывает страницу графа', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Посмотреть демо' }).click();
+test('выбранная тема сохраняется на других страницах', async ({ page }) => {
+  await page.goto('/graph');
+  await page.getByRole('button', { name: 'Бумага' }).click();
 
-  await expect(page).toHaveURL(/\/graph$/);
-  await expect(page.getByText('Здесь будет граф веток и коммитов')).toBeVisible();
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(241, 236, 227)');
+});
+
+test('на лендинге можно сменить тему кнопкой в шапке', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Сменить тему/ }).click();
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
+});
+
+test('кнопка «Попробовать» прокручивает к форме ввода ссылки', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Попробовать' }).click();
+
+  await expect(page).toHaveURL(/#cta$/);
+  await expect(page.getByLabel('Ссылка на репозиторий GitHub')).toBeInViewport();
 });
