@@ -330,6 +330,24 @@ function drawAxes(ctx, scene, palette) {
 }
 
 /** Рисует сцену графа на переданном 2D-контексте canvas. */
+export function fileListLayout(scene, selectedCommit) {
+  const sha = selectedCommit?.fullSha ?? selectedCommit?.sha;
+  const node =
+    sha && scene?.nodes.find((item) => item.commit.sha === sha || item.commit.sha.startsWith(sha));
+  if (!node) return null;
+  const files = Array.isArray(selectedCommit.files) ? selectedCommit.files : null;
+  const rows =
+    files === null
+      ? ['Данные о файлах недоступны']
+      : files.length === 0
+        ? ['Нет изменённых файлов']
+        : files;
+  const width = Math.min(260, Math.max(1, scene.width - 24));
+  const placeRight = node.x + 24 + width <= scene.width - 12;
+  const left = placeRight ? node.x + 24 : Math.max(12, node.x - width - 24);
+  return { rows, fileCount: files?.length ?? null, width, left, top: node.y - 24 };
+}
+
 export function drawGraphScene(ctx, scene, options = {}) {
   const {
     colors = {},
@@ -338,6 +356,7 @@ export function drawGraphScene(ctx, scene, options = {}) {
     shadows = true,
     selectedCommit = null,
     selectedBranch = null,
+    hideSelectedLabel = false,
   } = options;
   const palette = {
     grid: colors.grid ?? 'rgba(255, 255, 255, 0.06)',
@@ -543,7 +562,7 @@ export function drawGraphScene(ctx, scene, options = {}) {
           node.commit.sha === selectedFullSha || node.commit.sha.startsWith(selectedFullSha),
       )
     : null;
-  if (selectedNode) {
+  if (selectedNode && !hideSelectedLabel) {
     const title = selectedCommit.title || selectedNode.commit.message || selectedCommit.sha;
     const subtitle = [selectedCommit.sha, selectedCommit.author].filter(Boolean).join(' · ');
     ctx.font = `600 13px ${FONT}`;

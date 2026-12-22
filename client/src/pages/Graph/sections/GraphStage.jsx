@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDownIcon,
   ChevronUpIcon,
@@ -7,7 +7,89 @@ import {
   PlusIcon,
   ResetIcon,
 } from '../../../components/icons/GraphIcons.jsx';
-import { buildGraphScene, drawGraphScene, filterCommits } from '../../../lib/graphScene.js';
+import {
+  buildGraphScene,
+  drawGraphScene,
+  fileListLayout,
+  filterCommits,
+} from '../../../lib/graphScene.js';
+
+function fileUrl(commit, file) {
+  try {
+    const url = new URL(commit.githubUrl);
+    const match = url.pathname.match(/^\/([^/]+)\/([^/]+)\/commit\/([0-9a-f]+)\/?$/i);
+    const parts = file.split('/');
+    if (
+      url.origin !== 'https://github.com' ||
+      !match ||
+      parts.some((part) => !part || part === '.' || part === '..')
+    )
+      return null;
+    return `https://github.com/${match[1]}/${match[2]}/blob/${match[3]}/${parts.map(encodeURIComponent).join('/')}`;
+  } catch {
+    return null;
+  }
+}
+
+function FileList({ layout, commit, panY, height }) {
+  const [scrollEdges, setScrollEdges] = useState({ top: false, bottom: true });
+  if (!layout) return null;
+  const { rows, fileCount, left, top, width } = layout;
+  const desiredHeight = 94 + Math.min(rows.length, 5) * 30;
+  const y = Math.max(4, Math.min(height - desiredHeight - 4, top + panY));
+  return (
+    <section
+      className="graph-file-list"
+      aria-label="Файлы коммита"
+      style={{ left, top: y, width, maxHeight: height - y - 4 }}
+    >
+      <div className="graph-file-list__commit">
+        <strong>{commit.title || commit.sha}</strong>
+        <small>{[commit.sha, commit.author].filter(Boolean).join(' · ')}</small>
+      </div>
+      <div
+        className={[
+          'graph-file-list__scroll',
+          rows.length > 5 && scrollEdges.top ? 'graph-file-list__scroll--fade-top' : '',
+          rows.length > 5 && scrollEdges.bottom ? 'graph-file-list__scroll--fade-bottom' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        tabIndex={rows.length > 5 ? 0 : undefined}
+        onScroll={(event) => {
+          const element = event.currentTarget;
+          setScrollEdges({
+            top: element.scrollTop > 0,
+            bottom: element.scrollTop + element.clientHeight < element.scrollHeight - 1,
+          });
+        }}
+      >
+        <ul>
+          {rows.map((file, index) => {
+            const href =
+              Array.isArray(commit.files) && commit.files.includes(file)
+                ? fileUrl(commit, file)
+                : null;
+            return (
+              <li key={`${index}:${file}`} title={file}>
+                {href ? (
+                  <a href={href} target="_blank" rel="noopener noreferrer">
+                    {file}
+                  </a>
+                ) : (
+                  file
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      {fileCount !== null && (
+        <div className="graph-file-list__count">Файлов в коммите · {fileCount}</div>
+      )}
+    </section>
+  );
+}
 
 function readColors(element) {
   const css = getComputedStyle(element);
@@ -41,6 +123,7 @@ export default function GraphStage({
   commits = [],
   branches = [],
   selectedCommit = null,
+  showFiles = false,
   selectedBranch = null,
   hiddenBranches,
   selectedSprint = 'all',
@@ -69,6 +152,17 @@ export default function GraphStage({
   const sceneRef = useRef(null);
   const dragRef = useRef(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const scene = useMemo(() => {
+    if (size.width <= 0 || size.height <= 0) return null;
+    return buildGraphScene(filterCommits(commits, { selectedSprint, hiddenBranches }), {
+      yaw,
+      pitch,
+      zoom,
+      width: size.width,
+      height: size.height,
+    });
+  }, [commits, selectedSprint, hiddenBranches, yaw, pitch, zoom, size]);
+  const fileLayout = showFiles ? fileListLayout(scene, selectedCommit) : null;
 
   useEffect(() => {
     const update = () => {
@@ -102,14 +196,7 @@ export default function GraphStage({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.translate(0, panY);
 
-    const visible = filterCommits(commits, { selectedSprint, hiddenBranches });
-    const scene = buildGraphScene(visible, {
-      yaw,
-      pitch,
-      zoom,
-      width: size.width,
-      height: size.height,
-    });
+    if (!scene) return;
     sceneRef.current = scene;
     drawGraphScene(ctx, scene, {
       colors: readColors(element),
@@ -118,12 +205,15 @@ export default function GraphStage({
       shadows,
       selectedCommit,
       selectedBranch,
+      hideSelectedLabel: showFiles,
     });
   }, [
     size,
+    scene,
     commits,
     branches,
     selectedCommit,
+    showFiles,
     selectedBranch,
     hiddenBranches,
     selectedSprint,
@@ -203,6 +293,14 @@ export default function GraphStage({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+      />
+
+      <FileList
+        commit={selectedCommit}
+        key={showFiles ? (selectedCommit?.fullSha ?? selectedCommit?.sha ?? 'none') : 'hidden'}
+        layout={fileLayout}
+        panY={panY}
+        height={size.height}
       />
 
       <p className="graph-stage__meta">

@@ -61,6 +61,45 @@ function renderStage(props = {}) {
 describe('GraphStage', () => {
   afterEach(() => vi.restoreAllMocks());
 
+  it('показывает файлы выбранного коммита на сцене по запросу', () => {
+    const ctx = fakeContext();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(500);
+
+    const { rerender } = renderStage();
+    expect(screen.queryByRole('region', { name: 'Файлы коммита' })).not.toBeInTheDocument();
+    const files = Array.from({ length: 7 }, (_, index) => `file-${index}.js`);
+    rerender(
+      <GraphStage
+        commits={COMMITS}
+        branches={BRANCHES}
+        selectedCommit={{
+          ...SELECTED_COMMIT,
+          files,
+        }}
+        showFiles
+        zoom={100}
+      />,
+    );
+    expect(screen.getByText('file-0.js')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'file-0.js' })).toHaveAttribute(
+      'href',
+      'https://github.com/acme/payments-service/blob/062ef5a/file-0.js',
+    );
+    expect(screen.getByRole('link', { name: 'file-0.js' })).toHaveAttribute('target', '_blank');
+    expect(screen.getByText('file-6.js')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ещё|Свернуть/ })).not.toBeInTheDocument();
+    const scroll = screen.getByText('file-0.js').closest('.graph-file-list__scroll');
+    expect(scroll).toHaveClass('graph-file-list__scroll--fade-bottom');
+    expect(screen.getByText('Файлов в коммите · 7')).toBeInTheDocument();
+    Object.defineProperty(scroll, 'scrollHeight', { value: 126 });
+    scroll.scrollTop = 100;
+    fireEvent.scroll(scroll);
+    expect(scroll).toHaveClass('graph-file-list__scroll--fade-top');
+    expect(scroll).not.toHaveClass('graph-file-list__scroll--fade-bottom');
+  });
+
   it('рисует граф на canvas и показывает подпись сцены', () => {
     const ctx = fakeContext();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx);

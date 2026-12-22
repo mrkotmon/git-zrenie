@@ -185,6 +185,7 @@ export default function Graph({
             commits={commits}
             branches={branches}
             selectedCommit={selectedCommit}
+            showFiles={showFiles}
             selectedBranch={activeBranch}
             hiddenBranches={hiddenBranches}
             selectedSprint={selectedSprint}

@@ -475,6 +475,101 @@
   cursor: grabbing;
 }
 
+.graph-file-list {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 8px 10px;
+  border: 1px solid var(--g-border-strong);
+  border-radius: 6px;
+  background: var(--g-surface-2);
+  color: var(--g-text);
+  font-size: 12px;
+}
+
+.graph-file-list ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--g-text-2);
+}
+
+.graph-file-list__commit {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--g-border);
+}
+
+.graph-file-list__scroll {
+  min-height: 0;
+  max-height: 150px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--g-border-strong) var(--g-surface-2);
+}
+
+.graph-file-list__scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.graph-file-list__scroll::-webkit-scrollbar-track {
+  background: var(--g-surface-2);
+  border-radius: 6px;
+}
+
+.graph-file-list__scroll::-webkit-scrollbar-thumb {
+  background: var(--g-border-strong);
+  border-radius: 6px;
+}
+
+.graph-file-list__scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--g-text-3);
+}
+
+.graph-file-list__count {
+  flex-shrink: 0;
+  padding-top: 5px;
+  border-top: 1px solid var(--g-border);
+  color: var(--g-text-2);
+}
+
+.graph-file-list__commit strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.graph-file-list__commit small {
+  color: var(--g-text-2);
+  font-size: 12px;
+}
+
+.graph-file-list li {
+  margin-bottom: 4px;
+  overflow: hidden;
+  border: 1px solid var(--g-border);
+  border-radius: 5px;
+  background: var(--g-surface-3);
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.graph-file-list a {
+  display: block;
+  overflow: hidden;
+  padding: 2px 6px;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+}
+
 .graph-stage__grid {
   position: absolute;
   inset: 0;

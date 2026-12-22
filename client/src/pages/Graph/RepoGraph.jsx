@@ -230,11 +230,23 @@ export default function RepoGraph() {
       added: hasDetails ? details.additions : extra?.additions,
       removed: hasDetails ? details.deletions : extra?.deletions,
       files: hasDetails ? details.files : extra?.files,
-      githubUrl: source.htmlUrl ?? undefined,
+      githubUrl:
+        source.htmlUrl ??
+        `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/commit/${source.fullSha}`,
       branch: branchName,
       branchColor,
     };
-  }, [source, selectedSha, details, selectedBranch, defaultBranch, graphBranches, graphDetails]);
+  }, [
+    source,
+    selectedSha,
+    details,
+    selectedBranch,
+    defaultBranch,
+    graphBranches,
+    graphDetails,
+    owner,
+    name,
+  ]);
 
   const retry = () => {
     dispatch(loadCommits({ owner, name }));
