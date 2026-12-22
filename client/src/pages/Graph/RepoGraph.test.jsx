@@ -5,6 +5,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import RepoGraph from './RepoGraph.jsx';
 import { createStore } from '../../store/store.js';
+import { setUser } from '../../store/authSlice.js';
+import { saveRun } from '../../api/runs.js';
 import { theme } from '../../theme/theme.js';
 import {
   getCommitDetails,
@@ -23,6 +25,7 @@ vi.mock('../../api/github.js', () => ({
   getCommitDetails: vi.fn(),
   getRateLimit: vi.fn(),
 }));
+vi.mock('../../api/runs.js', () => ({ saveRun: vi.fn(), fetchRuns: vi.fn(), deleteRun: vi.fn() }));
 vi.mock('../../monitoring/analytics.js', () => ({
   GOALS: {
     REPO_OPENED: 'repo_opened',
@@ -68,6 +71,8 @@ function renderGraph(store = createStore()) {
 describe('RepoGraph', () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.mocked(saveRun).mockReset();
+    vi.mocked(saveRun).mockResolvedValue({});
     vi.mocked(getRepoCommits).mockReset();
     vi.mocked(getRepoMeta).mockReset();
     vi.mocked(getRepoBranches).mockReset();
@@ -86,6 +91,22 @@ describe('RepoGraph', () => {
       deletions: 3,
       files: ['README.md'],
     });
+  });
+
+  it('сохраняет разбор графа в истории авторизованного пользователя', async () => {
+    vi.mocked(getRepoCommits).mockResolvedValue(commits);
+    const store = createStore();
+    store.dispatch(setUser({ login: 'ada' }));
+    renderGraph(store);
+    await waitFor(() => expect(saveRun).toHaveBeenCalledWith({ owner: 'acme', name: 'app' }));
+    expect(saveRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('не сохраняет разбор без авторизации', async () => {
+    vi.mocked(getRepoCommits).mockResolvedValue(commits);
+    renderGraph();
+    await screen.findByRole('heading', { name: 'Ветки' });
+    expect(saveRun).not.toHaveBeenCalled();
   });
 
   it('показывает граф репозитория с ветками и выбранным коммитом', async () => {

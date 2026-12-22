@@ -16,6 +16,7 @@ import {
   loadRepoMeta,
   selectSelectedCommit,
 } from '../../store/repoSlice.js';
+import { registerRun } from '../../store/runsSlice.js';
 import Graph from './Graph.jsx';
 import '../Repo/Repo.css';
 
@@ -46,6 +47,7 @@ function parsedDate(value) {
 export default function RepoGraph() {
   const { owner, name } = useParams();
   const dispatch = useDispatch();
+  const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
   const {
     status,
     commits,
@@ -74,6 +76,10 @@ export default function RepoGraph() {
 
   const ready = status === 'succeeded' && key === `${owner}/${name}`;
   const activeSha = selectionCleared ? null : (selectedSha ?? commits[0]?.sha ?? null);
+
+  useEffect(() => {
+    if (ready && isAuthenticated) dispatch(registerRun({ owner, name }));
+  }, [dispatch, ready, isAuthenticated, owner, name]);
 
   // Форма на лендинге ведёт сразу в граф, поэтому запоминаем репозиторий и здесь.
   useEffect(() => {
