@@ -8,6 +8,7 @@ import Login from './pages/Login/Login.jsx';
 import Repo from './pages/Repo/Repo.jsx';
 import Runs from './pages/Runs/Runs.jsx';
 import { fetchCurrentUser, logoutUser } from './store/authSlice.js';
+import { trackPage } from './monitoring/analytics.js';
 
 export default function App() {
   const dispatch = useDispatch();
@@ -17,6 +18,11 @@ export default function App() {
   const logoutRequested = useSelector((state) => state.auth.logoutRequested);
 
   const logoutStarted = useRef(false);
+
+  // Просмотр страницы в Метрике при каждой смене маршрута.
+  useEffect(() => {
+    trackPage();
+  }, [location.pathname]);
 
   // При запуске приложения проверяем, есть ли действующая сессия.
   useEffect(() => {

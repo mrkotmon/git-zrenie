@@ -15,6 +15,7 @@ import {
 import { rememberRepo } from '../../lib/recentRepos.js';
 import { commitSelected, loadCommits, selectSelectedCommit } from '../../store/repoSlice.js';
 import { registerRun } from '../../store/runsSlice.js';
+import { GOALS, reachGoal } from '../../monitoring/analytics.js';
 import './Repo.css';
 
 const ERROR_TEXT = {
@@ -119,8 +120,15 @@ export default function Repo() {
 
   // Удачно открытый репозиторий попадает в «Недавно открытые» на странице «Мои разборы».
   useEffect(() => {
-    if (ready) rememberRepo({ owner, name });
-  }, [ready, owner, name]);
+    if (ready) {
+      rememberRepo({ owner, name });
+      reachGoal(GOALS.REPO_OPENED, { commits: commits.length });
+    }
+  }, [ready, owner, name, commits.length]);
+
+  useEffect(() => {
+    if (status === 'failed') reachGoal(GOALS.REPO_ERROR, { code: error?.code ?? 'unknown' });
+  }, [status, error]);
 
   useEffect(() => {
     if (ready && isAuthenticated) dispatch(registerRun({ owner, name }));
@@ -221,7 +229,10 @@ export default function Repo() {
                           selected?.sha === commit.sha ? ' repo-commit--active' : ''
                         }`}
                         aria-pressed={selected?.sha === commit.sha}
-                        onClick={() => dispatch(commitSelected(commit.sha))}
+                        onClick={() => {
+                          dispatch(commitSelected(commit.sha));
+                          reachGoal(GOALS.COMMIT_SELECTED);
+                        }}
                       >
                         <code className="repo-commit__sha">{commit.sha.slice(0, 7)}</code>
                         <span className="repo-commit__message">

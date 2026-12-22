@@ -8,8 +8,17 @@ import { createStore } from '../../store/store.js';
 import { theme } from '../../theme/theme.js';
 import { getRepoCommits } from '../../api/github.js';
 import { loadRecentRepos } from '../../lib/recentRepos.js';
+import { reachGoal } from '../../monitoring/analytics.js';
 
 vi.mock('../../api/github.js', () => ({ getRepoCommits: vi.fn() }));
+vi.mock('../../monitoring/analytics.js', () => ({
+  GOALS: {
+    REPO_OPENED: 'repo_opened',
+    REPO_ERROR: 'repo_error',
+    COMMIT_SELECTED: 'commit_selected',
+  },
+  reachGoal: vi.fn(),
+}));
 
 const commits = [
   {
@@ -72,6 +81,27 @@ describe('Repo', () => {
     await screen.findByRole('img', { name: 'Коммиты по дням' });
     expect(loadRecentRepos()).toMatchObject([{ owner: 'acme', name: 'app' }]);
     localStorage.clear();
+  });
+
+  it('отправляет в Метрику открытие репозитория, выбор коммита и ошибку', async () => {
+    vi.mocked(reachGoal).mockClear();
+    vi.mocked(getRepoCommits).mockResolvedValue(commits);
+    renderRepo();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Добавить граф/ }));
+    expect(reachGoal).toHaveBeenCalledWith('repo_opened', { commits: 2 });
+    expect(reachGoal).toHaveBeenCalledWith('commit_selected');
+  });
+
+  it('отправляет в Метрику код ошибки загрузки', async () => {
+    vi.mocked(reachGoal).mockClear();
+    vi.mocked(getRepoCommits).mockRejectedValue(
+      Object.assign(new Error('x'), { code: 'rate_limit' }),
+    );
+    renderRepo();
+
+    await screen.findByRole('alert');
+    expect(reachGoal).toHaveBeenCalledWith('repo_error', { code: 'rate_limit' });
   });
 
   it('показывает детали коммита по клику и закрывает их', async () => {

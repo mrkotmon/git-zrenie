@@ -1,5 +1,6 @@
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import { GOALS, reachGoal } from '../../../monitoring/analytics.js';
 import Button from '@mui/material/Button';
 import searchIcon from '../../../assets/icons/search.svg';
 import { normalizeRepoUrl, repoSubmitted, repoUrlChanged } from '../../../store/landingSlice.js';
@@ -15,6 +16,7 @@ export default function Cta() {
     dispatch(repoSubmitted());
     const normalized = normalizeRepoUrl(repoUrl);
     if (normalized) {
+      reachGoal(GOALS.REPO_SUBMIT, { source: 'landing' });
       // https://github.com/owner/repo(.git) → /repo/owner/repo
       navigate(`/repo/${normalized.replace('https://github.com/', '').replace(/\.git$/, '')}`);
     }
