@@ -1,4 +1,5 @@
 import GithubIcon from '../../../components/icons/GithubIcon.jsx';
+import { githubFileUrl } from '../../../lib/githubFileUrl.js';
 import { SELECTED_COMMIT } from '../graphData.js';
 
 export default function CommitPanel({ showFiles, onToggleFiles, commit = SELECTED_COMMIT }) {
@@ -8,7 +9,7 @@ export default function CommitPanel({ showFiles, onToggleFiles, commit = SELECTE
         <h2 id="commit-heading" className="commit__eyebrow">
           Выбранный коммит
         </h2>
-        <p className="commit__meta">В репозитории пока нет коммитов.</p>
+        <p className="commit__meta">Выберите коммит на графе.</p>
       </aside>
     );
   }
@@ -72,9 +73,20 @@ export default function CommitPanel({ showFiles, onToggleFiles, commit = SELECTE
         <section className="commit__section" aria-labelledby="commit-files-title">
           <h4 id="commit-files-title">Изменённые файлы</h4>
           <ul className="commit__files">
-            {files.map((file) => (
-              <li key={file}>{file}</li>
-            ))}
+            {files.map((file) => {
+              const href = githubFileUrl(commit, file);
+              return (
+                <li key={file} title={file}>
+                  {href ? (
+                    <a href={href} target="_blank" rel="noopener noreferrer">
+                      {file}
+                    </a>
+                  ) : (
+                    file
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Link, useParams } from 'react-router-dom';
 import { Button, CircularProgress } from '@mui/material';
 import AppHeader from '../../components/AppHeader.jsx';
+import AnalysisNav from '../../components/AnalysisNav.jsx';
 import BarChart from '../../components/charts/BarChart.jsx';
 import {
   authorName,
@@ -146,9 +147,6 @@ export default function Repo() {
             <span className="repo-header__slash">/</span>
             <strong>{name}</strong>
           </h1>
-          <Link className="repo-header__graph" to={`/repo/${owner}/${name}/graph`}>
-            Граф 2.5D
-          </Link>
           <a
             className="repo-header__github"
             href={`https://github.com/${owner}/${name}`}
@@ -158,6 +156,7 @@ export default function Repo() {
             Репозиторий на GitHub
           </a>
         </div>
+        <AnalysisNav owner={owner} name={name} />
       </AppHeader>
 
       <main className="repo-main">

@@ -53,6 +53,7 @@
 }
 
 .graph-header__inner {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 22px;
@@ -71,14 +72,14 @@
 
 .graph-header__brand {
   font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 600;
 }
 
 .graph-header__repo {
   margin: 0;
   color: var(--g-text-2);
-  font-size: 15px;
+  font-size: 18px;
+  font-weight: 400;
   white-space: nowrap;
 }
 
@@ -89,7 +90,7 @@
 
 .graph-header__repo strong {
   color: var(--g-text);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .graph-header__nav {
@@ -461,6 +462,115 @@
   box-shadow: 0 30px 100px rgba(0, 0, 0, 0.6);
 }
 
+.graph-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.graph-canvas:active {
+  cursor: grabbing;
+}
+
+.graph-file-list {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 8px 10px;
+  border: 1px solid var(--g-border-strong);
+  border-radius: 6px;
+  background: var(--g-surface-2);
+  color: var(--g-text);
+  font-size: 12px;
+}
+
+.graph-file-list ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--g-text-2);
+}
+
+.graph-file-list__commit {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--g-border);
+}
+
+.graph-file-list__scroll {
+  min-height: 0;
+  max-height: 150px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--g-border-strong) var(--g-surface-2);
+}
+
+.graph-file-list__scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.graph-file-list__scroll::-webkit-scrollbar-track {
+  background: var(--g-surface-2);
+  border-radius: 6px;
+}
+
+.graph-file-list__scroll::-webkit-scrollbar-thumb {
+  background: var(--g-border-strong);
+  border-radius: 6px;
+}
+
+.graph-file-list__scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--g-text-3);
+}
+
+.graph-file-list__count {
+  flex-shrink: 0;
+  padding-top: 5px;
+  border-top: 1px solid var(--g-border);
+  color: var(--g-text-2);
+}
+
+.graph-file-list__commit strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.graph-file-list__commit small {
+  color: var(--g-text-2);
+  font-size: 12px;
+}
+
+.graph-file-list li {
+  margin-bottom: 4px;
+  overflow: hidden;
+  border: 1px solid var(--g-border);
+  border-radius: 5px;
+  background: var(--g-surface-3);
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.graph-file-list a {
+  display: block;
+  overflow: hidden;
+  padding: 2px 6px;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+}
+
 .graph-stage__grid {
   position: absolute;
   inset: 0;
@@ -521,9 +631,14 @@
 }
 
 .graph-stage__meta {
-  margin: 14px 0 0;
+  position: absolute;
+  left: 16px;
+  bottom: 12px;
+  z-index: 2;
+  margin: 0;
   color: var(--g-text-3);
   font-size: 11.5px;
+  pointer-events: none;
 }
 
 .graph-stage__controls {
@@ -788,6 +903,12 @@
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.commit__files a {
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
 }
 
 .commit__facts {

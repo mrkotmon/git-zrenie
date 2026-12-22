@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test';
 
-test('страница графа показывает окружение и заглушку сцены', async ({ page }) => {
+test('страница графа показывает окружение и canvas сцены', async ({ page }) => {
   await page.goto('/graph');
 
   await expect(page).toHaveTitle('Git Зрение');
   await expect(page.getByRole('heading', { name: 'Ветки' })).toBeVisible();
-  await expect(page.getByText('Здесь будет граф веток и коммитов')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Граф веток и коммитов 2.5D' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Выбранный коммит' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Спринт 8/ })).toBeVisible();
 });
@@ -44,4 +44,31 @@ test('кнопка «Попробовать» прокручивает к фор
 
   await expect(page).toHaveURL(/#cta$/);
   await expect(page.getByLabel('Ссылка на репозиторий GitHub')).toBeInViewport();
+});
+
+test('граф вращается перетаскиванием мыши', async ({ page }) => {
+  await page.goto('/graph');
+  const hint = page.locator('.graph-toolbar__hint');
+  await expect(hint).toContainText('поворот 324°, наклон 36°');
+
+  const canvas = page.getByRole('img', { name: 'Граф веток и коммитов 2.5D' });
+  const box = await canvas.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2 + 20, { steps: 4 });
+  await page.mouse.up();
+
+  await expect(hint).not.toContainText('поворот 324°, наклон 36°');
+});
+
+test('масштаб графа меняется колесиком мыши', async ({ page }) => {
+  await page.goto('/graph');
+  const hint = page.locator('.graph-toolbar__hint');
+  await expect(hint).toContainText('масштаб 100%');
+
+  const canvas = page.getByRole('img', { name: 'Граф веток и коммитов 2.5D' });
+  await canvas.hover();
+  await page.mouse.wheel(0, -120);
+
+  await expect(hint).toContainText('масштаб 110%');
 });
