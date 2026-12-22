@@ -166,6 +166,38 @@ describe('RepoGraph', () => {
     );
   });
 
+  it('загружает головы веток раньше коммитов, чтобы не потерять ветки при лимите', async () => {
+    const manyCommits = Array.from({ length: 40 }, (_, index) => ({
+      sha: `c${String(index).padStart(6, '0')}`,
+      parents: [],
+      author: { login: 'ada' },
+      commit: {
+        message: `Коммит ${index}`,
+        author: {
+          name: 'Ada',
+          date: new Date(Date.UTC(2026, 10, 1, 10, index)).toISOString(),
+        },
+      },
+    }));
+    vi.mocked(getRepoCommits).mockResolvedValue(manyCommits);
+    vi.mocked(getRepoBranches).mockResolvedValue([
+      { name: 'main', sha: manyCommits[0].sha },
+      { name: 'feature/search', sha: 'branchhead123' },
+    ]);
+    vi.mocked(getRateLimit).mockResolvedValue(10);
+    renderGraph();
+
+    await screen.findByRole('heading', { name: 'Ветки' });
+    await waitFor(() =>
+      expect(getCommitDetails).toHaveBeenCalledWith(
+        'acme',
+        'app',
+        'branchhead123',
+        expect.any(Object),
+      ),
+    );
+  });
+
   it('запоминает открытый репозиторий для «Моих разборов»', async () => {
     vi.mocked(getRepoCommits).mockResolvedValue(commits);
     renderGraph();

@@ -87,12 +87,19 @@ export default function RepoGraph() {
   }, [status, error]);
 
   const graphShas = useMemo(() => {
-    const ordered = commits.map((commit) => commit.sha);
-    const seen = new Set(ordered);
+    const ordered = [];
+    const seen = new Set();
+    // Головы веток нужны для узлов веток, поэтому при нехватке лимита GitHub
+    // запрашиваем их раньше длинного списка коммитов.
     for (const branch of branches) {
       if (branch.name === defaultBranch || !branch.sha || seen.has(branch.sha)) continue;
       seen.add(branch.sha);
       ordered.push(branch.sha);
+    }
+    for (const commit of commits) {
+      if (seen.has(commit.sha)) continue;
+      seen.add(commit.sha);
+      ordered.push(commit.sha);
     }
     return ordered;
   }, [commits, branches, defaultBranch]);
@@ -300,9 +307,8 @@ export default function RepoGraph() {
 
   const selectCommit = (sha) => {
     dispatch(commitSelected(sha));
-    if (commits.some((item) => item.sha === sha)) {
-      dispatch(branchSelected(defaultBranch));
-    }
+    const found = graphCommits.find((item) => item.sha === sha);
+    if (found) dispatch(branchSelected(found.branch));
   };
 
   if (status === 'loading' || status === 'idle') {
