@@ -157,6 +157,27 @@ function repoUrl(owner, repo, suffix = '') {
   );
 }
 
+/** Остаток лимита GitHub API. Эндпоинт /rate_limit сам лимит не расходует. */
+export async function getRateLimit({ signal, fetchImpl = fetch } = {}) {
+  try {
+    const response = await fetchImpl('https://api.github.com/rate_limit', {
+      method: 'GET',
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2026-03-10',
+      },
+      signal,
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    const remaining = data?.resources?.core?.remaining;
+    return typeof remaining === 'number' ? remaining : null;
+  } catch (cause) {
+    if (cause?.name === 'AbortError') throw cause;
+    return null;
+  }
+}
+
 /** Метаданные репозитория: сейчас нужна только основная ветка. */
 export async function getRepoMeta(owner, repo, { signal, fetchImpl } = {}) {
   assertValidRepository(owner, repo);
@@ -212,6 +233,9 @@ export async function getCommitDetails(owner, repo, sha, { signal, fetchImpl } =
     author: data.author?.login ?? data.commit?.author?.name ?? null,
     date: data.commit?.author?.date ?? data.commit?.committer?.date ?? null,
     htmlUrl: typeof data.html_url === 'string' ? data.html_url : null,
+    parents: Array.isArray(data.parents)
+      ? data.parents.map((parent) => parent?.sha).filter((sha) => typeof sha === 'string')
+      : [],
     additions: Number(data.stats.additions ?? 0),
     deletions: Number(data.stats.deletions ?? 0),
     files: Array.isArray(data.files)

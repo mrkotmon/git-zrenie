@@ -1,29 +1,190 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   ChevronDownIcon,
   ChevronUpIcon,
   FullscreenIcon,
   MinusIcon,
   PlusIcon,
-  RefreshIcon,
   ResetIcon,
 } from '../../../components/icons/GraphIcons.jsx';
+import { buildGraphScene, drawGraphScene, filterCommits } from '../../../lib/graphScene.js';
+
+function readColors(element) {
+  const css = getComputedStyle(element);
+  const read = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+  return {
+    grid: read('--g-grid', 'rgba(255, 255, 255, 0.06)'),
+    text: read('--g-text', '#f3f5f9'),
+    text2: read('--g-text-2', '#9aa2ae'),
+    surface: read('--g-surface', '#101318'),
+    surface2: read('--g-surface-2', '#151a22'),
+    border: read('--g-border-strong', '#343c4a'),
+    accent: read('--g-accent', '#d0302a'),
+  };
+}
+
+function findNearestNode(scene, x, y, maxDistance = 24) {
+  if (!scene) return null;
+  let best = null;
+  let bestDistance = maxDistance;
+  for (const node of scene.nodes) {
+    const distance = Math.hypot(node.x - x, node.y - y);
+    if (distance <= bestDistance) {
+      bestDistance = distance;
+      best = node;
+    }
+  }
+  return best;
+}
 
 export default function GraphStage({
+  commits = [],
+  branches = [],
+  selectedCommit = null,
+  selectedBranch = null,
+  hiddenBranches,
+  selectedSprint = 'all',
+  nodeStyle = 'spheres',
+  shadows = true,
+  theme = 'graphite',
+  yaw = 324,
+  pitch = 36,
+  panY = 0,
   expanded,
-  refreshKey,
   nodeStyleLabel,
   sprintLabel,
   zoom,
   onReset,
-  onRefresh,
-  onPitchUp,
-  onPitchDown,
+  onRotate,
+  onPanUp,
+  onPanDown,
+  onZoomBy,
   onZoomIn,
   onZoomOut,
+  onSelectCommit,
   onToggleExpanded,
 }) {
+  const stageRef = useRef(null);
+  const canvasRef = useRef(null);
+  const sceneRef = useRef(null);
+  const dragRef = useRef(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const update = () => {
+      const element = stageRef.current;
+      if (!element) return;
+      const width = element.clientWidth ?? 0;
+      const height = element.clientHeight ?? 0;
+      setSize((current) =>
+        current.width === width && current.height === height ? current : { width, height },
+      );
+    };
+
+    update();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(update);
+    if (stageRef.current) observer.observe(stageRef.current);
+    return () => observer.disconnect();
+  }, [expanded]);
+
+  useEffect(() => {
+    const element = stageRef.current;
+    const canvas = canvasRef.current;
+    if (!element || !canvas || size.width <= 0 || size.height <= 0) return;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(size.width * dpr);
+    canvas.height = Math.round(size.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.translate(0, panY);
+
+    const visible = filterCommits(commits, { selectedSprint, hiddenBranches });
+    const scene = buildGraphScene(visible, {
+      yaw,
+      pitch,
+      zoom,
+      width: size.width,
+      height: size.height,
+    });
+    sceneRef.current = scene;
+    drawGraphScene(ctx, scene, {
+      colors: readColors(element),
+      branches,
+      nodeStyle,
+      shadows,
+      selectedCommit,
+      selectedBranch,
+    });
+  }, [
+    size,
+    commits,
+    branches,
+    selectedCommit,
+    selectedBranch,
+    hiddenBranches,
+    selectedSprint,
+    nodeStyle,
+    shadows,
+    yaw,
+    pitch,
+    zoom,
+    panY,
+    theme,
+  ]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !onZoomBy) return undefined;
+    const handleWheel = (event) => {
+      event.preventDefault();
+      onZoomBy(event.deltaY < 0 ? 10 : -10);
+    };
+    canvas.addEventListener('wheel', handleWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', handleWheel);
+  }, [onZoomBy]);
+
+  const handlePointerDown = (event) => {
+    if (!onRotate && !onSelectCommit) return;
+    dragRef.current = { x: event.clientX, y: event.clientY, moved: false };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const handlePointerMove = (event) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (dx === 0 && dy === 0) return;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) drag.moved = true;
+    if (onRotate) onRotate(-dx * 0.4, dy * 0.3);
+  };
+
+  const handlePointerUp = (event) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    dragRef.current = null;
+    event.currentTarget.releasePointerCapture?.(event.pointerId);
+    if (!drag.moved && onSelectCommit) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      // Сцена рисуется со сдвигом panY — переводим клик обратно в её координаты.
+      const node = findNearestNode(
+        sceneRef.current,
+        event.clientX - rect.left,
+        event.clientY - rect.top - panY,
+      );
+      if (node) onSelectCommit(node.commit.sha);
+    }
+  };
+
   return (
     <section
+      ref={stageRef}
       className={`graph-stage${expanded ? ' graph-stage--expanded' : ''}`}
       aria-labelledby="graph-stage-title"
     >
@@ -33,16 +194,20 @@ export default function GraphStage({
 
       <div className="graph-stage__grid" aria-hidden="true" />
 
-      <div key={refreshKey} className="graph-stage__empty">
-        <span className="graph-stage__badge">2.5D</span>
-        <p className="graph-stage__title">Здесь будет граф веток и коммитов</p>
-        <p className="graph-stage__text">
-          Сцена, ракурс и фильтры готовы. Отрисовка графа появится отдельным этапом.
-        </p>
-        <p className="graph-stage__meta">
-          Узлы: {nodeStyleLabel} · {sprintLabel} · масштаб {zoom}%
-        </p>
-      </div>
+      <canvas
+        ref={canvasRef}
+        className="graph-canvas"
+        role="img"
+        aria-label="Граф веток и коммитов 2.5D"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+      />
+
+      <p className="graph-stage__meta">
+        Узлы: {nodeStyleLabel} · {sprintLabel} · масштаб {zoom}%
+      </p>
 
       <div className="graph-stage__controls" role="group" aria-label="Управление сценой">
         <button
@@ -53,27 +218,20 @@ export default function GraphStage({
         >
           <ResetIcon />
         </button>
+
         <button
           type="button"
           className="graph-control"
-          aria-label="Обновить сцену"
-          onClick={onRefresh}
-        >
-          <RefreshIcon />
-        </button>
-        <button
-          type="button"
-          className="graph-control"
-          aria-label="Повернуть камеру вверх"
-          onClick={onPitchUp}
+          aria-label="Сдвинуть граф вверх"
+          onClick={onPanUp}
         >
           <ChevronUpIcon />
         </button>
         <button
           type="button"
           className="graph-control"
-          aria-label="Повернуть камеру вниз"
-          onClick={onPitchDown}
+          aria-label="Сдвинуть граф вниз"
+          onClick={onPanDown}
         >
           <ChevronDownIcon />
         </button>
