@@ -95,7 +95,7 @@ export default function Runs() {
   }, [dispatch]);
 
   const open = (repo) => {
-    navigate(repoPath(repo));
+    navigate(`${repoPath(repo)}/graph`);
   };
 
   const handleSubmit = (event) => {

@@ -1,0 +1,38 @@
+.analysis-nav {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+
+.analysis-nav__link {
+  padding: 8px 12px;
+  border-radius: var(--gz-radius-control, 7px);
+  color: var(--gz-text-secondary);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.analysis-nav__link:hover,
+.analysis-nav__link.active {
+  background: var(--gz-surface-raised);
+  color: var(--gz-text);
+}
+
+@media (max-width: 1100px) {
+  .analysis-nav {
+    top: auto;
+    bottom: 4px;
+    transform: translateX(-50%);
+  }
+
+  .app-header:has(.analysis-nav),
+  .graph-header__inner:has(.analysis-nav) {
+    padding-bottom: 44px;
+  }
+}

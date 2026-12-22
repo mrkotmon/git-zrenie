@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import AnalysisNav from '../../../components/AnalysisNav.jsx';
 import logoUrl from '../../../assets/icons/logo.svg';
 import { REPOSITORY } from '../graphData.js';
 
@@ -32,20 +33,10 @@ export default function GraphHeader({ repository = REPOSITORY, mode = 'demo' }) 
           <strong>{repository.name}</strong>
         </p>
 
-        <nav className="graph-header__nav" aria-label="Разделы разбора">
-          {isRepo ? (
-            <>
-              <span className="graph-header__link graph-header__link--active" aria-current="page">
-                Граф 2.5D
-              </span>
-              <Link
-                className="graph-header__link"
-                to={`/repo/${repository.owner}/${repository.name}`}
-              >
-                Обзор
-              </Link>
-            </>
-          ) : (
+        {isRepo ? (
+          <AnalysisNav owner={repository.owner} name={repository.name} />
+        ) : (
+          <nav className="graph-header__nav" aria-label="Разделы разбора">
             <>
               <Link
                 className="graph-header__link graph-header__link--active"
@@ -61,8 +52,8 @@ export default function GraphHeader({ repository = REPOSITORY, mode = 'demo' }) 
                 Тимлиду и скрам-мастеру
               </a>
             </>
-          )}
-        </nav>
+          </nav>
+        )}
 
         <p className="graph-header__stats">{stats}</p>
 

@@ -53,6 +53,7 @@
 }
 
 .graph-header__inner {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 22px;
@@ -71,14 +72,14 @@
 
 .graph-header__brand {
   font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 600;
 }
 
 .graph-header__repo {
   margin: 0;
   color: var(--g-text-2);
-  font-size: 15px;
+  font-size: 18px;
+  font-weight: 400;
   white-space: nowrap;
 }
 
@@ -89,7 +90,7 @@
 
 .graph-header__repo strong {
   color: var(--g-text);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .graph-header__nav {

@@ -47,7 +47,7 @@ describe('Мои разборы', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /vitejs\/vite/ }));
 
-    expect(screen.getByTestId('path')).toHaveTextContent('/repo/vitejs/vite');
+    expect(screen.getByTestId('path')).toHaveTextContent('/repo/vitejs/vite/graph');
   });
 
   it('открывает репозиторий по ссылке или owner/name', () => {
@@ -61,7 +61,7 @@ describe('Мои разборы', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Разобрать' }));
 
-    expect(screen.getByTestId('path')).toHaveTextContent('/repo/facebook/react');
+    expect(screen.getByTestId('path')).toHaveTextContent('/repo/facebook/react/graph');
   });
 
   it('показывает ошибку для неверного ввода и сбрасывает её при правке', () => {
@@ -93,7 +93,7 @@ describe('Мои разборы', () => {
     expect(await screen.findByRole('heading', { name: /Недавно открытые/ })).toHaveTextContent('2');
     expect(screen.getByText('acme/app')).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Открыть' })[0]);
-    expect(screen.getByTestId('path')).toHaveTextContent('/repo/acme/app');
+    expect(screen.getByTestId('path')).toHaveTextContent('/repo/acme/app/graph');
   });
 
   it('удаляет разбор из серверной истории', async () => {
