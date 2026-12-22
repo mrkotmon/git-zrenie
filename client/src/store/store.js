@@ -1,8 +1,9 @@
 import { configureStore } from '@reduxjs/toolkit';
-import landingReducer from './landingSlice.js';
 import authReducer from './authSlice.js';
+import landingReducer from './landingSlice.js';
 import repoReducer from './repoSlice.js';
 import runsReducer from './runsSlice.js';
+import uiReducer from './uiSlice.js';
 
 export function createStore(preloadedState) {
   return configureStore({
@@ -11,6 +12,7 @@ export function createStore(preloadedState) {
       auth: authReducer,
       repo: repoReducer,
       runs: runsReducer,
+      ui: uiReducer,
     },
     preloadedState,
   });

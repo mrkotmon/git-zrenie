@@ -18,15 +18,34 @@ const commits = [
   },
 ];
 
-test('ссылка с лендинга открывает графики и детали коммита', async ({ page }) => {
-  await page.route('https://api.github.com/repos/acme/app/commits**', (route) =>
-    route.fulfill({ json: commits }),
-  );
+test('ссылка с лендинга открывает граф, а вкладка «Обзор» — графики и детали коммита', async ({
+  page,
+}) => {
+  await page.route('https://api.github.com/repos/acme/app**', (route) => {
+    const url = route.request().url();
+
+    if (url.includes('/branches')) {
+      return route.fulfill({ json: [] });
+    }
+    if (url.includes('/commits/') && !url.includes('/commits?')) {
+      return route.fulfill({
+        json: { stats: { additions: 1, deletions: 1 }, files: [] },
+      });
+    }
+    if (url.includes('/commits')) {
+      return route.fulfill({ json: commits });
+    }
+    return route.fulfill({ json: { default_branch: 'main' } });
+  });
 
   await page.goto('/');
   await page.getByLabel('Ссылка на репозиторий GitHub').fill('github.com/acme/app');
   await page.getByRole('button', { name: 'Разобрать' }).click();
 
+  await expect(page).toHaveURL(/\/repo\/acme\/app\/graph$/);
+  await expect(page.getByRole('heading', { name: 'Ветки' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Обзор' }).click();
   await expect(page).toHaveURL(/\/repo\/acme\/app$/);
   await expect(page.getByRole('img', { name: 'Коммиты по дням' })).toBeVisible();
   await expect(page.getByRole('img', { name: 'Коммиты по авторам' })).toBeVisible();

@@ -1,11 +1,11 @@
 .user-menu__login.MuiButton-root {
-  border-color: rgba(208, 48, 42, 0.6);
+  border-color: color-mix(in srgb, var(--gz-accent) 60%, transparent);
   color: var(--gz-text);
 }
 
 .user-menu__login.MuiButton-root:hover {
   border-color: var(--gz-accent);
-  background: rgba(208, 48, 42, 0.12);
+  background: var(--gz-accent-soft);
 }
 
 .user-menu__trigger {

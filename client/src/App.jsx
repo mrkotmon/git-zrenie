@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import RequireAuth from './components/RequireAuth.jsx';
 import Graph from './pages/Graph/Graph.jsx';
+import RepoGraph from './pages/Graph/RepoGraph.jsx';
 import Landing from './pages/Landing/Landing.jsx';
 import Login from './pages/Login/Login.jsx';
 import Repo from './pages/Repo/Repo.jsx';
@@ -49,6 +50,7 @@ export default function App() {
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/graph" element={<Graph />} />
+      <Route path="/repo/:owner/:name/graph" element={<RepoGraph />} />
       <Route path="/repo/:owner/:name" element={<Repo />} />
       <Route
         path="/runs"

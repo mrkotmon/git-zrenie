@@ -91,3 +91,131 @@ export async function getRepoCommits(owner, repo, { signal, fetchImpl = fetch } 
 
   return commits.slice(0, 100);
 }
+
+/** Общий разбор ответа GitHub API: сеть, 404, лимиты, HTTP-ошибки, JSON. */
+async function fetchGitHubJson(url, { signal, fetchImpl = fetch } = {}) {
+  let response;
+
+  try {
+    response = await fetchImpl(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2026-03-10',
+      },
+      signal,
+    });
+  } catch (cause) {
+    if (cause?.name === 'AbortError') throw cause;
+    throw new GitHubApiError(GITHUB_ERROR.NETWORK, 'Нет сети. Проверьте подключение.', { cause });
+  }
+
+  if (response.status === 404) {
+    throw new GitHubApiError(GITHUB_ERROR.NOT_FOUND, 'Репозиторий не найден.', { status: 404 });
+  }
+
+  if (response.status === 403 || response.status === 429) {
+    throw new GitHubApiError(
+      GITHUB_ERROR.RATE_LIMIT,
+      'GitHub временно ограничил запросы. Попробуйте позже.',
+      { status: response.status },
+    );
+  }
+
+  if (!response.ok) {
+    throw new GitHubApiError(
+      GITHUB_ERROR.HTTP,
+      'GitHub не смог обработать запрос. Попробуйте позже.',
+      { status: response.status },
+    );
+  }
+
+  try {
+    return await response.json();
+  } catch (cause) {
+    if (cause?.name === 'AbortError') throw cause;
+    throw new GitHubApiError(GITHUB_ERROR.INVALID_RESPONSE, 'GitHub вернул некорректные данные.', {
+      status: response.status,
+      cause,
+    });
+  }
+}
+
+function assertValidRepository(owner, repo) {
+  if (!validateRepositoryPart(owner) || !validateRepositoryPart(repo)) {
+    throw new GitHubApiError(
+      GITHUB_ERROR.INVALID_REPOSITORY,
+      'Некорректное имя владельца или репозитория.',
+    );
+  }
+}
+
+function repoUrl(owner, repo, suffix = '') {
+  return (
+    `https://api.github.com/repos/${encodeURIComponent(owner)}/` +
+    `${encodeURIComponent(repo)}${suffix}`
+  );
+}
+
+/** Метаданные репозитория: сейчас нужна только основная ветка. */
+export async function getRepoMeta(owner, repo, { signal, fetchImpl } = {}) {
+  assertValidRepository(owner, repo);
+  const data = await fetchGitHubJson(repoUrl(owner, repo), { signal, fetchImpl });
+
+  if (!data || typeof data !== 'object' || typeof data.default_branch !== 'string') {
+    throw new GitHubApiError(GITHUB_ERROR.INVALID_RESPONSE, 'GitHub вернул некорректные данные.');
+  }
+
+  return { defaultBranch: data.default_branch };
+}
+
+/** Ветки репозитория: имя и sha последнего коммита в ветке. */
+export async function getRepoBranches(owner, repo, { signal, fetchImpl } = {}) {
+  assertValidRepository(owner, repo);
+  const data = await fetchGitHubJson(repoUrl(owner, repo, '/branches?per_page=100'), {
+    signal,
+    fetchImpl,
+  });
+
+  if (!Array.isArray(data)) {
+    throw new GitHubApiError(GITHUB_ERROR.INVALID_RESPONSE, 'GitHub вернул некорректные данные.');
+  }
+
+  return data
+    .filter((item) => item && typeof item.name === 'string')
+    .map((item) => ({ name: item.name, sha: item.commit?.sha ?? null }))
+    .slice(0, 100);
+}
+
+/** Детали коммита: добавленные/удалённые строки и изменённые файлы. */
+export async function getCommitDetails(owner, repo, sha, { signal, fetchImpl } = {}) {
+  assertValidRepository(owner, repo);
+
+  if (!/^[0-9a-f]{7,40}$/i.test(String(sha ?? ''))) {
+    throw new GitHubApiError(
+      GITHUB_ERROR.INVALID_REPOSITORY,
+      'Некорректный идентификатор коммита.',
+    );
+  }
+
+  const data = await fetchGitHubJson(repoUrl(owner, repo, `/commits/${encodeURIComponent(sha)}`), {
+    signal,
+    fetchImpl,
+  });
+
+  if (!data || typeof data !== 'object' || !data.stats || typeof data.stats !== 'object') {
+    throw new GitHubApiError(GITHUB_ERROR.INVALID_RESPONSE, 'GitHub вернул некорректные данные.');
+  }
+
+  return {
+    message: typeof data.commit?.message === 'string' ? data.commit.message : '',
+    author: data.author?.login ?? data.commit?.author?.name ?? null,
+    date: data.commit?.author?.date ?? data.commit?.committer?.date ?? null,
+    htmlUrl: typeof data.html_url === 'string' ? data.html_url : null,
+    additions: Number(data.stats.additions ?? 0),
+    deletions: Number(data.stats.deletions ?? 0),
+    files: Array.isArray(data.files)
+      ? data.files.map((file) => file.filename).filter((name) => typeof name === 'string')
+      : [],
+  };
+}

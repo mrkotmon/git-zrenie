@@ -18,12 +18,14 @@ export default function Cta() {
     if (normalized) {
       reachGoal(GOALS.REPO_SUBMIT, { source: 'landing' });
       // https://github.com/owner/repo(.git) → /repo/owner/repo
-      navigate(`/repo/${normalized.replace('https://github.com/', '').replace(/\.git$/, '')}`);
+      navigate(
+        `/repo/${normalized.replace('https://github.com/', '').replace(/\.git$/, '')}/graph`,
+      );
     }
   };
 
   return (
-    <section className="cta" aria-labelledby="cta-title">
+    <section id="cta" className="cta" aria-labelledby="cta-title">
       <div className="container">
         <div className="cta__card">
           <h2 id="cta-title" className="cta__title">

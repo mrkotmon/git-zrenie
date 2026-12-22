@@ -38,7 +38,7 @@
   padding: clamp(28px, 5vw, 48px);
   border: 1px solid var(--gz-border);
   border-radius: var(--gz-radius-card);
-  background: #0f1115;
+  background: var(--gz-surface-hero);
   box-shadow: 0 28px 90px rgba(0, 0, 0, 0.34);
 }
 
@@ -49,8 +49,8 @@
   left: -60px;
   width: 300px;
   height: 300px;
-  background: rgba(208, 48, 42, 0.3);
-  border: 3px solid rgba(208, 48, 42, 0.9);
+  background: color-mix(in srgb, var(--gz-accent) 30%, transparent);
+  border: 3px solid color-mix(in srgb, var(--gz-accent) 90%, transparent);
   border-radius: 50%;
   z-index: -1;
   pointer-events: none;
@@ -63,8 +63,8 @@
   right: -60px;
   width: 340px;
   height: 340px;
-  background: rgba(208, 48, 42, 0.3);
-  border: 3px solid rgba(208, 48, 42, 0.9);
+  background: color-mix(in srgb, var(--gz-accent) 30%, transparent);
+  border: 3px solid color-mix(in srgb, var(--gz-accent) 90%, transparent);
   border-radius: 50%;
   z-index: -1;
   pointer-events: none;
@@ -93,14 +93,14 @@
   width: 100%;
   min-height: 64px;
   border-radius: 9px;
-  background: #eeeae4;
-  color: #111318;
+  background: var(--gz-text);
+  color: var(--gz-bg);
   font-size: 18px;
   font-weight: 700;
 }
 
 .login__oauth.MuiButton-root:hover {
-  background: #fff;
+  background: color-mix(in srgb, var(--gz-text) 88%, var(--gz-bg));
 }
 
 .login__divider {
@@ -139,8 +139,8 @@
   height: 24px;
   place-items: center;
   border-radius: 50%;
-  background: rgba(48, 133, 88, 0.18);
-  color: #75d49d;
+  background: color-mix(in srgb, var(--gz-success) 18%, transparent);
+  color: var(--gz-success);
   font-size: 15px;
   font-weight: 700;
 }
@@ -201,7 +201,7 @@
 
 .login__demo a {
   color: var(--gz-text);
-  text-decoration-color: rgba(255, 255, 255, 0.45);
+  text-decoration-color: color-mix(in srgb, var(--gz-text) 45%, transparent);
   text-underline-offset: 3px;
 }
 
