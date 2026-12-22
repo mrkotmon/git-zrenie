@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import Runs from './Runs.jsx';
-import { rememberRepo } from '../../lib/recentRepos.js';
 import { renderApp, renderWithStore, signedInState } from '../../test/renderWithStore.jsx';
 
-function renderRuns() {
+function renderRuns(runs = []) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ runs }) }),
+  );
   return renderWithStore(<Runs />, {
     path: '/runs',
     preloadedState: signedInState,
@@ -33,12 +36,12 @@ describe('Мои разборы', () => {
     );
   });
 
-  it('без истории предлагает примеры', () => {
+  it('без истории предлагает примеры', async () => {
     renderRuns();
 
     expect(
-      screen.getByRole('heading', {
-        name: 'Разберём первый репозиторий',
+      await screen.findByRole('heading', {
+        name: 'Разберём ваш первый репозиторий',
       }),
     ).toBeVisible();
 
@@ -81,25 +84,37 @@ describe('Мои разборы', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('показывает недавно открытые, открывает и удаляет их', () => {
-    rememberRepo({ owner: 'acme', name: 'app' });
-    rememberRepo({ owner: 'vitejs', name: 'vite' });
+  it('показывает серверную историю и открывает выбранный репозиторий', async () => {
+    renderRuns([
+      { id: 1, owner_login: 'acme', name: 'app', created_at: '2026-11-01T10:00:00Z' },
+      { id: 2, owner_login: 'vitejs', name: 'vite', created_at: '2026-11-02T10:00:00Z' },
+    ]);
 
-    renderRuns();
-
-    expect(screen.getByRole('heading', { name: /Недавно открытые/ })).toHaveTextContent('2');
-
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Убрать vitejs/vite из списка',
-      }),
-    );
-
-    expect(screen.queryByText('vitejs/vite')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Открыть' }));
-
+    expect(await screen.findByRole('heading', { name: /Недавно открытые/ })).toHaveTextContent('2');
+    expect(screen.getByText('acme/app')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Открыть' })[0]);
     expect(screen.getByTestId('path')).toHaveTextContent('/repo/acme/app');
+  });
+
+  it('удаляет разбор из серверной истории', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            runs: [{ id: 1, owner_login: 'acme', name: 'app', created_at: '2026-11-01T10:00:00Z' }],
+          }),
+      })
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({}) });
+    vi.stubGlobal('fetch', fetchMock);
+    renderWithStore(<Runs />, { path: '/runs', preloadedState: signedInState });
+    fireEvent.click(await screen.findByRole('button', { name: 'Убрать acme/app из списка' }));
+    await waitFor(() => expect(screen.queryByText('acme/app')).not.toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/runs/1',
+      expect.objectContaining({ method: 'DELETE' }),
+    );
   });
 
   it('кнопка «Выйти» завершает сессию', async () => {
