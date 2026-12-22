@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { githubFileUrl } from '../../../lib/githubFileUrl.js';
 import {
   ChevronDownIcon,
   ChevronUpIcon,
@@ -13,23 +14,6 @@ import {
   fileListLayout,
   filterCommits,
 } from '../../../lib/graphScene.js';
-
-function fileUrl(commit, file) {
-  try {
-    const url = new URL(commit.githubUrl);
-    const match = url.pathname.match(/^\/([^/]+)\/([^/]+)\/commit\/([0-9a-f]+)\/?$/i);
-    const parts = file.split('/');
-    if (
-      url.origin !== 'https://github.com' ||
-      !match ||
-      parts.some((part) => !part || part === '.' || part === '..')
-    )
-      return null;
-    return `https://github.com/${match[1]}/${match[2]}/blob/${match[3]}/${parts.map(encodeURIComponent).join('/')}`;
-  } catch {
-    return null;
-  }
-}
 
 function FileList({ layout, commit, panY, height }) {
   const [scrollEdges, setScrollEdges] = useState({ top: false, bottom: true });
@@ -68,7 +52,7 @@ function FileList({ layout, commit, panY, height }) {
           {rows.map((file, index) => {
             const href =
               Array.isArray(commit.files) && commit.files.includes(file)
-                ? fileUrl(commit, file)
+                ? githubFileUrl(commit, file)
                 : null;
             return (
               <li key={`${index}:${file}`} title={file}>

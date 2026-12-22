@@ -904,6 +904,12 @@
   white-space: nowrap;
 }
 
+.commit__files a {
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+}
+
 .commit__facts {
   display: flex;
   flex-direction: column;
