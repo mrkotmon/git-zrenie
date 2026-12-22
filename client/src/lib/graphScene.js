@@ -8,6 +8,9 @@ const BACK_OFFSET = LANE_SPACING * 0.9;
 const TAU = Math.PI * 2;
 const FONT = '"IBM Plex Sans Variable", system-ui, sans-serif';
 const TICK_FRACTIONS = [0.25, 0.5, 1];
+// Опорный ракурс для рамки сцены: вращение камеры не должно менять масштаб графа.
+const FRAMING_YAW = 324 * DEG;
+const FRAMING_PITCH = 36 * DEG;
 
 function changedLines(commit) {
   return Math.max(0, commit.added ?? 0) + Math.max(0, commit.removed ?? 0);
@@ -82,7 +85,7 @@ export function buildGraphScene(commits, options = {}) {
     world: project({ x: point.x, y: point.y, z: point.z }, yawRad, pitchRad),
   }));
 
-  const corners = [
+  const worldCorners = [
     { x: 0, y: 0, z: -BACK_OFFSET },
     { x: maxX, y: 0, z: -BACK_OFFSET },
     { x: 0, y: 0, z: maxZ },
@@ -90,13 +93,18 @@ export function buildGraphScene(commits, options = {}) {
     { x: axisMaxX, y: 0, z: 0 },
     { x: 0, y: 0, z: axisMaxZ },
     { x: 0, y: axisMaxY, z: 0 },
-  ].map((corner) => project(corner, yawRad, pitchRad));
+  ];
 
-  const projected = [...rawNodes.map((node) => node.world), ...corners];
-  const minSx = Math.min(...projected.map((p) => p.sx));
-  const maxSx = Math.max(...projected.map((p) => p.sx));
-  const minSy = Math.min(...projected.map((p) => p.sy));
-  const maxSy = Math.max(...projected.map((p) => p.sy));
+  // Масштаб и центр считаем по опорному ракурсу, а не по текущему: иначе
+  // при вращении меняется проекция границ и граф «дышит» размером.
+  const framing = [
+    ...points.map((point) => project(point, FRAMING_YAW, FRAMING_PITCH)),
+    ...worldCorners.map((corner) => project(corner, FRAMING_YAW, FRAMING_PITCH)),
+  ];
+  const minSx = Math.min(...framing.map((p) => p.sx));
+  const maxSx = Math.max(...framing.map((p) => p.sx));
+  const minSy = Math.min(...framing.map((p) => p.sy));
+  const maxSy = Math.max(...framing.map((p) => p.sy));
   const spanX = Math.max(1, maxSx - minSx);
   const spanY = Math.max(1, maxSy - minSy);
   const fit =
@@ -143,6 +151,7 @@ export function buildGraphScene(commits, options = {}) {
   return {
     nodes,
     sprints,
+    scale: fit,
     maxLane,
     maxX,
     maxZ,

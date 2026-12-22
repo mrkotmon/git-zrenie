@@ -104,8 +104,21 @@ describe('buildGraphScene', () => {
     const rotated = buildGraphScene(commits, { width: 800, height: 500, yaw: 0, pitch: 0 });
     const zoomed = buildGraphScene(commits, { width: 800, height: 500, zoom: 150 });
 
-    expect(rotated.nodes[0].x).not.toBe(base.nodes[0].x);
-    expect(zoomed.nodes[0].x).not.toBe(base.nodes[0].x);
+    expect(rotated.nodes[2].x).not.toBe(base.nodes[2].x);
+    expect(zoomed.nodes[2].x).not.toBe(base.nodes[2].x);
+  });
+
+  it('сохраняет масштаб и центр сцены при повороте камеры', () => {
+    const base = buildGraphScene(commits, { width: 800, height: 500 });
+    const rotated = buildGraphScene(commits, { width: 800, height: 500, yaw: 0, pitch: 0 });
+    const tilted = buildGraphScene(commits, { width: 800, height: 500, yaw: 135, pitch: 70 });
+    const zoomed = buildGraphScene(commits, { width: 800, height: 500, zoom: 150 });
+
+    expect(rotated.scale).toBeCloseTo(base.scale);
+    expect(tilted.scale).toBeCloseTo(base.scale);
+    expect(rotated.projectWorld(0, 0, 0)).toEqual(base.projectWorld(0, 0, 0));
+    expect(tilted.projectWorld(0, 0, 0)).toEqual(base.projectWorld(0, 0, 0));
+    expect(zoomed.scale).toBeCloseTo(base.scale * 1.5);
   });
 });
 
