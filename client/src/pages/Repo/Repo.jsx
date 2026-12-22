@@ -27,6 +27,15 @@ const ERROR_TEXT = {
 
 const UNIT_TEXT = { day: 'по дням', week: 'по неделям', month: 'по месяцам' };
 
+const SAVE_ERROR_TEXT = {
+  network: 'Нет связи с сервером. Разбор не сохранён. Попробуйте позже.',
+  unauthorized: 'Сессия истекла. Войдите снова, чтобы сохранить разбор.',
+  run_save_failed: 'Не удалось сохранить разбор в базе данных. Попробуйте позже.',
+  github_unavailable: 'GitHub временно недоступен. Разбор не сохранён в истории.',
+  repository_not_found: 'Публичный репозиторий не найден. Разбор не сохранён.',
+  private_repository: 'Приватные репозитории не поддерживаются. Разбор не сохранён.',
+};
+
 const dateFormat = new Intl.DateTimeFormat('ru-RU', {
   day: 'numeric',
   month: 'long',
@@ -157,7 +166,7 @@ export default function Repo() {
       <main className="repo-main">
         {ready && saveError && (
           <p className="repo-state repo-state--error" role="status">
-            GitHub временно недоступен. Разбор не попал в историю на сервере.
+            {SAVE_ERROR_TEXT[saveError.code] ?? 'Не удалось сохранить разбор в истории. Попробуйте позже.'}
           </p>
         )}
         {(status === 'loading' || status === 'idle') && (
