@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configureStore } from '@reduxjs/toolkit';
-import { fetchRuns, saveRun } from '../api/runs.js';
-import runsReducer, { clearSaveError, loadRuns, registerRun } from './runsSlice.js';
+import { deleteRun as deleteRunApi, fetchRuns, saveRun } from '../api/runs.js';
+import runsReducer, { clearSaveError, deleteRun, loadRuns, registerRun } from './runsSlice.js';
 
-vi.mock('../api/runs.js', () => ({ fetchRuns: vi.fn(), saveRun: vi.fn() }));
+vi.mock('../api/runs.js', () => ({ fetchRuns: vi.fn(), saveRun: vi.fn(), deleteRun: vi.fn() }));
 
 afterEach(() => vi.clearAllMocks());
 
@@ -12,6 +12,19 @@ function createRunsStore() {
 }
 
 describe('runsSlice', () => {
+  it('удаляет запись только после успешного ответа', async () => {
+    const store = createRunsStore();
+    store.dispatch(loadRuns.fulfilled([{ id: 1 }, { id: 2 }], 'request-id'));
+    vi.mocked(deleteRunApi).mockRejectedValueOnce(new Error('offline'));
+    await store.dispatch(deleteRun(1));
+    expect(store.getState().runs.items).toHaveLength(2);
+    expect(store.getState().runs.error).toMatchObject({ message: 'offline' });
+    vi.mocked(deleteRunApi).mockResolvedValueOnce({});
+    await store.dispatch(deleteRun(1));
+    expect(store.getState().runs.items).toEqual([{ id: 2 }]);
+    expect(store.getState().runs.error).toBeNull();
+  });
+
   it('loads server history and updates the loading state', async () => {
     const runs = [{ id: 1, owner_login: 'octocat', name: 'hello-world' }];
     vi.mocked(fetchRuns).mockResolvedValue({ runs });

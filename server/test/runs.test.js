@@ -52,6 +52,24 @@ async function login(code = 'code-1') {
 }
 
 describe('история разборов API', () => {
+  it('удаляет только собственный разбор', async () => {
+    const cookie = await login();
+    const saved = await app.inject({
+      method: 'POST',
+      url: '/api/runs',
+      headers: { cookie },
+      payload: { owner: 'octocat', name: 'hello-world' },
+    });
+    const url = `/api/runs/${saved.json().id}`;
+    github.fetchProfile.mockResolvedValue({ githubId: 43, login: 'grace', avatarUrl: null });
+    const otherCookie = await login('grace');
+    expect((await app.inject({ method: 'DELETE', url })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'DELETE', url, headers: { cookie: otherCookie } })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'DELETE', url, headers: { cookie } })).statusCode).toBe(204);
+    const history = await app.inject({ method: 'GET', url: '/api/runs', headers: { cookie } });
+    expect(history.json().runs).toEqual([]);
+  });
+
   it('сохраняет публичный репозиторий и разбор в базе', async () => {
     const cookie = await login();
     const response = await app.inject({

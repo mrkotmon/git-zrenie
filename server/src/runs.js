@@ -25,3 +25,11 @@ export async function listRuns(db, userId) {
   );
   return rows;
 }
+
+export async function deleteRun(db, userId, runId) {
+  const { rows } = await db.query(
+    'DELETE FROM runs WHERE user_id = $1 AND id = $2 RETURNING id',
+    [userId, runId],
+  );
+  return rows.length > 0;
+}

@@ -1,9 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchRuns, saveRun } from './runs.js';
+import { deleteRun, fetchRuns, saveRun } from './runs.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('runs API', () => {
+  it('deletes a run without declaring a JSON body', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 204,
+      json: () => Promise.reject(new Error('empty body')),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(deleteRun(1)).resolves.toEqual({});
+    expect(fetchMock).toHaveBeenCalledWith('/api/runs/1', {
+      method: 'DELETE',
+      credentials: 'include',
+      headers: {},
+    });
+  });
+
   it('requests run history with session credentials', async () => {
     const body = { runs: [{ id: 1 }] };
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(body) });
@@ -63,7 +78,7 @@ describe('runs API', () => {
     await expect(fetchRuns()).rejects.toMatchObject({
       code: 'request_failed',
       status: 500,
-      message: 'Не удалось загрузить историю разборов.',
+      message: 'Не удалось выполнить запрос к истории разборов.',
     });
   });
 });

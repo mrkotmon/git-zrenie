@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import { fetchRuns, saveRun } from '../api/runs.js';
+import { deleteRun as deleteRunApi, fetchRuns, saveRun } from '../api/runs.js';
 
 function errorPayload(error) {
   return { code: error.code ?? 'request_failed', message: error.message };
@@ -25,6 +25,15 @@ export const registerRun = createAsyncThunk(
   },
 );
 
+export const deleteRun = createAsyncThunk('runs/delete', async (id, { rejectWithValue }) => {
+  try {
+    await deleteRunApi(id);
+    return id;
+  } catch (error) {
+    return rejectWithValue(errorPayload(error));
+  }
+});
+
 const initialState = { items: [], status: 'idle', error: null, saveError: null };
 
 const runsSlice = createSlice({
@@ -44,6 +53,7 @@ const runsSlice = createSlice({
       .addCase(loadRuns.fulfilled, (state, action) => {
         state.status = 'succeeded';
         state.items = action.payload;
+        state.error = null;
       })
       .addCase(loadRuns.rejected, (state, action) => {
         state.status = 'failed';
@@ -51,6 +61,9 @@ const runsSlice = createSlice({
           code: 'request_failed',
           message: 'Не удалось загрузить историю.',
         };
+      })
+      .addCase(registerRun.pending, (state) => {
+        state.saveError = null;
       })
       .addCase(registerRun.fulfilled, (state) => {
         state.saveError = null;
@@ -60,6 +73,15 @@ const runsSlice = createSlice({
           code: 'request_failed',
           message: 'Не удалось сохранить разбор.',
         };
+      })
+      .addCase(deleteRun.pending, (state) => {
+        state.error = null;
+      })
+      .addCase(deleteRun.fulfilled, (state, action) => {
+        state.items = state.items.filter((run) => run.id !== action.payload);
+      })
+      .addCase(deleteRun.rejected, (state, action) => {
+        state.error = action.payload ?? { code: 'request_failed', message: 'Не удалось удалить разбор.' };
       });
   },
 });

@@ -7,7 +7,7 @@ import AppHeader from '../../components/AppHeader.jsx';
 import GithubIcon from '../../components/icons/GithubIcon.jsx';
 import { parseRepoInput, repoPath } from '../../lib/repoInput.js';
 import { requestLogout } from '../../store/authSlice.js';
-import { loadRuns } from '../../store/runsSlice.js';
+import { deleteRun, loadRuns } from '../../store/runsSlice.js';
 import { GOALS, reachGoal } from '../../monitoring/analytics.js';
 import './Runs.css';
 
@@ -168,6 +168,9 @@ export default function Runs() {
           {status === 'failed' && (
             <p role="alert">{historyError?.message ?? 'Не удалось загрузить историю разборов.'}</p>
           )}
+          {status === 'succeeded' && historyError && (
+            <p role="alert">Не удалось удалить разбор. Попробуйте ещё раз.</p>
+          )}
 
           {status === 'succeeded' ? (
             runs.length > 0 ? (
@@ -200,6 +203,14 @@ export default function Runs() {
                       >
                         Открыть
                       </Button>
+                      <button
+                        type="button"
+                        className="runs-history__remove"
+                        aria-label={`Убрать ${run.owner_login}/${run.name} из списка`}
+                        onClick={() => dispatch(deleteRun(run.id))}
+                      >
+                        ✕
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -207,7 +218,7 @@ export default function Runs() {
             ) : (
               <section className="runs-card runs-empty" aria-labelledby="runs-empty-title">
                 <h2 id="runs-empty-title" className="runs-empty__title">
-                  Разберём первый репозиторий
+                  Разберём ваш первый репозиторий
                 </h2>
 
                 <p className="runs-empty__text">Вставьте ссылку выше или попробуйте на примере.</p>

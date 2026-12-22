@@ -4,7 +4,7 @@ import cookie from '@fastify/cookie';
 import { findUserById, upsertUser } from './users.js';
 import { GithubRepositoryError } from './github.js';
 import { upsertRepository } from './repositories.js';
-import { listRuns, upsertRun } from './runs.js';
+import { deleteRun, listRuns, upsertRun } from './runs.js';
 
 const SESSION_COOKIE = 'gz_session';
 const STATE_COOKIE = 'gz_oauth_state';
@@ -152,6 +152,27 @@ export function buildApp({ db, github, config, logger = false }) {
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
     return { runs: await listRuns(db, user.id) };
   });
+
+  app.delete(
+    '/api/runs/:id',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          properties: { id: { type: 'string', pattern: '^[1-9][0-9]{0,17}$' } },
+          required: ['id'],
+        },
+      },
+    },
+    async (request, reply) => {
+      const user = await currentUser(request);
+      if (!user) return reply.code(401).send({ error: 'unauthorized' });
+      if (!(await deleteRun(db, user.id, request.params.id))) {
+        return reply.code(404).send({ error: 'run_not_found' });
+      }
+      return reply.code(204).send();
+    },
+  );
 
   return app;
 }

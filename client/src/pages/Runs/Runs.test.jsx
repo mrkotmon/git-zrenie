@@ -96,6 +96,18 @@ describe('Мои разборы', () => {
     expect(screen.getByTestId('path')).toHaveTextContent('/repo/acme/app');
   });
 
+  it('удаляет разбор из серверной истории', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ runs: [{ id: 1, owner_login: 'acme', name: 'app', created_at: '2026-11-01T10:00:00Z' }] }),
+    }).mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({}) });
+    vi.stubGlobal('fetch', fetchMock);
+    renderWithStore(<Runs />, { path: '/runs', preloadedState: signedInState });
+    fireEvent.click(await screen.findByRole('button', { name: 'Убрать acme/app из списка' }));
+    await waitFor(() => expect(screen.queryByText('acme/app')).not.toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledWith('/api/runs/1', expect.objectContaining({ method: 'DELETE' }));
+  });
+
   it('кнопка «Выйти» завершает сессию', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
