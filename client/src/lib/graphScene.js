@@ -95,8 +95,7 @@ export function buildGraphScene(commits, options = {}) {
     { x: 0, y: axisMaxY, z: 0 },
   ];
 
-  // Масштаб и центр считаем по опорному ракурсу, а не по текущему: иначе
-  // при вращении меняется проекция границ и граф «дышит» размером.
+  // Масштаб считаем по опорному ракурсу, чтобы при вращении граф не «дышал».
   const framing = [
     ...points.map((point) => project(point, FRAMING_YAW, FRAMING_PITCH)),
     ...worldCorners.map((corner) => project(corner, FRAMING_YAW, FRAMING_PITCH)),
@@ -113,8 +112,19 @@ export function buildGraphScene(commits, options = {}) {
       Math.max(160, height - padding * 2) / spanY,
     ) *
     (zoom / 100);
-  const offsetX = width / 2 - ((minSx + maxSx) / 2) * fit;
-  const offsetY = height / 2 - ((minSy + maxSy) / 2) * fit;
+
+  // Центр берём по текущей проекции, чтобы вращение шло вокруг центра графа,
+  // а не вокруг начала координат.
+  const current = [
+    ...rawNodes.map((node) => node.world),
+    ...worldCorners.map((corner) => project(corner, yawRad, pitchRad)),
+  ];
+  const currentMinSx = Math.min(...current.map((p) => p.sx));
+  const currentMaxSx = Math.max(...current.map((p) => p.sx));
+  const currentMinSy = Math.min(...current.map((p) => p.sy));
+  const currentMaxSy = Math.max(...current.map((p) => p.sy));
+  const offsetX = width / 2 - ((currentMinSx + currentMaxSx) / 2) * fit;
+  const offsetY = height / 2 - ((currentMinSy + currentMaxSy) / 2) * fit;
 
   const toScreen = (p) => ({
     x: offsetX + p.sx * fit,
