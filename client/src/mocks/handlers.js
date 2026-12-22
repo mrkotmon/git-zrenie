@@ -50,4 +50,14 @@ export const handlers = [
   http.post('/api/auth/logout', () => {
     return new HttpResponse(null, { status: 204 });
   }),
+
+  http.get('/api/runs', () => HttpResponse.json({ runs: [] })),
+
+  http.post('/api/runs', async ({ request }) => {
+    const { owner, name } = await request.json();
+    return HttpResponse.json({
+      id: 1,
+      repository: { owner_login: owner, name, url: `https://github.com/${owner}/${name}` },
+    });
+  }),
 ];

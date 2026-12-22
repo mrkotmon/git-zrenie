@@ -40,3 +40,5 @@ CREATE TABLE runs (
 
 CREATE INDEX runs_user_created_idx ON runs (user_id, created_at DESC);
 CREATE INDEX runs_repository_created_idx ON runs (repository_id, created_at DESC);
+CREATE UNIQUE INDEX runs_user_repository_unique_idx ON runs (user_id, repository_id);
+CREATE INDEX runs_user_completed_idx ON runs (user_id, completed_at DESC);
