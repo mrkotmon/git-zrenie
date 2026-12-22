@@ -97,7 +97,6 @@ describe('Graph', () => {
       'true',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Обновить сцену' }));
     fireEvent.click(screen.getByRole('button', { name: 'Все' }));
     expect(screen.getByText(/все спринты/)).toBeInTheDocument();
   });

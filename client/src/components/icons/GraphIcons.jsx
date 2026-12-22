@@ -38,16 +38,6 @@ export function ResetIcon() {
   );
 }
 
-export function RefreshIcon() {
-  return (
-    <svg {...iconProps}>
-      <path d="M20 11a8 8 0 0 0-14-5L4 8" />
-      <path d="M4 3v5h5M4 13a8 8 0 0 0 14 5l2-2" />
-      <path d="M20 21v-5h-5" />
-    </svg>
-  );
-}
-
 export function ChevronUpIcon() {
   return (
     <svg {...iconProps}>

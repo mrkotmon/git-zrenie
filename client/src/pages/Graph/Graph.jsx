@@ -47,7 +47,6 @@ export default function Graph({
   const [selectedSprint, setSelectedSprint] = useState('all');
   const [showFiles, setShowFiles] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
 
   const changeView = (viewId) => {
     const preset = VIEWS.find((option) => option.id === viewId);
@@ -73,7 +72,6 @@ export default function Graph({
   const resetCamera = () => {
     setCamera({ ...DEFAULT_CAMERA });
     setPanY(0);
-    setRefreshKey((key) => key + 1);
   };
 
   const rotateCamera = (deltaYaw, deltaPitch) => {
@@ -84,8 +82,6 @@ export default function Graph({
       pitch: Math.min(86, Math.max(0, Math.round(current.pitch + deltaPitch))),
     }));
   };
-
-  const refreshScene = () => setRefreshKey((key) => key + 1);
 
   const selectCommit = (sha) => {
     if (mode === 'demo') setSelectedSha(sha);
@@ -199,13 +195,11 @@ export default function Graph({
             pitch={camera.pitch}
             panY={panY}
             expanded={expanded}
-            refreshKey={refreshKey}
             nodeStyleLabel={nodeStyleLabel}
             sprintLabel={sprintLabel}
             zoom={camera.zoom}
             onReset={resetCamera}
             onRotate={rotateCamera}
-            onRefresh={refreshScene}
             onPanUp={() => panBy(-28)}
             onPanDown={() => panBy(28)}
             onZoomBy={changeZoom}

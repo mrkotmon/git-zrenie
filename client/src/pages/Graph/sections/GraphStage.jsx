@@ -5,7 +5,6 @@ import {
   FullscreenIcon,
   MinusIcon,
   PlusIcon,
-  RefreshIcon,
   ResetIcon,
 } from '../../../components/icons/GraphIcons.jsx';
 import { buildGraphScene, drawGraphScene, filterCommits } from '../../../lib/graphScene.js';
@@ -52,13 +51,11 @@ export default function GraphStage({
   pitch = 36,
   panY = 0,
   expanded,
-  refreshKey,
   nodeStyleLabel,
   sprintLabel,
   zoom,
   onReset,
   onRotate,
-  onRefresh,
   onPanUp,
   onPanDown,
   onZoomBy,
@@ -136,7 +133,6 @@ export default function GraphStage({
     pitch,
     zoom,
     panY,
-    refreshKey,
     theme,
   ]);
 
@@ -222,14 +218,7 @@ export default function GraphStage({
         >
           <ResetIcon />
         </button>
-        <button
-          type="button"
-          className="graph-control"
-          aria-label="Обновить сцену"
-          onClick={onRefresh}
-        >
-          <RefreshIcon />
-        </button>
+
         <button
           type="button"
           className="graph-control"
