@@ -61,6 +61,19 @@ function renderStage(props = {}) {
 describe('GraphStage', () => {
   afterEach(() => vi.restoreAllMocks());
 
+  it('снимает выделение при клике на пустое место', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(fakeContext());
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(500);
+    const onDeselectCommit = vi.fn();
+    renderStage({ onDeselectCommit });
+    const canvas = screen.getByRole('img', { name: 'Граф веток и коммитов 2.5D' });
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0 });
+    fireEvent(canvas, new MouseEvent('pointerdown', { clientX: 0, clientY: 0, bubbles: true }));
+    fireEvent(canvas, new MouseEvent('pointerup', { clientX: 0, clientY: 0, bubbles: true }));
+    expect(onDeselectCommit).toHaveBeenCalledOnce();
+  });
+
   it('показывает файлы выбранного коммита на сцене по запросу', () => {
     const ctx = fakeContext();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx);

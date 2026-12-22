@@ -57,6 +57,7 @@ export default function RepoGraph() {
     details,
     graphDetails,
     selectedSha,
+    selectionCleared,
     selectedBranch,
   } = useSelector((state) => state.repo);
   const selected = useSelector(selectSelectedCommit);
@@ -72,7 +73,7 @@ export default function RepoGraph() {
   }, [dispatch, owner, name]);
 
   const ready = status === 'succeeded' && key === `${owner}/${name}`;
-  const activeSha = selectedSha ?? commits[0]?.sha ?? null;
+  const activeSha = selectionCleared ? null : (selectedSha ?? commits[0]?.sha ?? null);
 
   // Форма на лендинге ведёт сразу в граф, поэтому запоминаем репозиторий и здесь.
   useEffect(() => {
@@ -196,6 +197,7 @@ export default function RepoGraph() {
   }, [selected, selectedSha, details, commits, graphDetails]);
 
   const commit = useMemo(() => {
+    if (selectionCleared) return null;
     const branchName = selectedBranch ?? defaultBranch ?? undefined;
     const branchColor = graphBranches.find((item) => item.name === branchName)?.color;
 
@@ -238,6 +240,7 @@ export default function RepoGraph() {
     };
   }, [
     source,
+    selectionCleared,
     selectedSha,
     details,
     selectedBranch,
@@ -405,6 +408,7 @@ export default function RepoGraph() {
       mode="repo"
       onBranchSelected={selectBranch}
       onSelectCommit={selectCommit}
+      onDeselectCommit={() => dispatch(commitSelected(null))}
     />
   );
 }

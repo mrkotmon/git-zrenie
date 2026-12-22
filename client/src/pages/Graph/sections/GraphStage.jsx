@@ -129,6 +129,7 @@ export default function GraphStage({
   onZoomIn,
   onZoomOut,
   onSelectCommit,
+  onDeselectCommit,
   onToggleExpanded,
 }) {
   const stageRef = useRef(null);
@@ -222,6 +223,7 @@ export default function GraphStage({
   }, [onZoomBy]);
 
   const handlePointerDown = (event) => {
+    if (event.button !== 0) return;
     if (!onRotate && !onSelectCommit) return;
     dragRef.current = { x: event.clientX, y: event.clientY, moved: false };
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -244,7 +246,7 @@ export default function GraphStage({
     if (!drag) return;
     dragRef.current = null;
     event.currentTarget.releasePointerCapture?.(event.pointerId);
-    if (!drag.moved && onSelectCommit) {
+    if (!drag.moved) {
       const rect = event.currentTarget.getBoundingClientRect();
       // Сцена рисуется со сдвигом panY — переводим клик обратно в её координаты.
       const node = findNearestNode(
@@ -252,7 +254,8 @@ export default function GraphStage({
         event.clientX - rect.left,
         event.clientY - rect.top - panY,
       );
-      if (node) onSelectCommit(node.commit.sha);
+      if (node) onSelectCommit?.(node.commit.sha);
+      else onDeselectCommit?.();
     }
   };
 
@@ -276,7 +279,9 @@ export default function GraphStage({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
+        onPointerCancel={() => {
+          dragRef.current = null;
+        }}
       />
 
       <FileList

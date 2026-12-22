@@ -16,6 +16,11 @@ function renderGraph() {
 }
 
 describe('Graph', () => {
+  it('снимает выделение по Escape', () => {
+    renderGraph();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByText('Выберите коммит на графе.')).toBeInTheDocument();
+  });
   it('показывает окружение графа и панель выбранного коммита', () => {
     renderGraph();
 

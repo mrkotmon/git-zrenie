@@ -176,6 +176,7 @@ const initialState = {
   commits: [],
   error: null,
   selectedSha: null,
+  selectionCleared: false,
   selectedBranch: null,
   metaStatus: 'idle',
   defaultBranch: null,
@@ -191,6 +192,7 @@ const repoSlice = createSlice({
   reducers: {
     commitSelected(state, action) {
       state.selectedSha = action.payload;
+      state.selectionCleared = action.payload === null;
     },
     branchSelected(state, action) {
       state.selectedBranch = action.payload;
@@ -205,6 +207,7 @@ const repoSlice = createSlice({
         state.commits = [];
         state.error = null;
         state.selectedSha = null;
+        state.selectionCleared = false;
         state.selectedBranch = null;
         state.metaStatus = 'idle';
         state.defaultBranch = null;

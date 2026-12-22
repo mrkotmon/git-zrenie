@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import BranchesPanel from './sections/BranchesPanel.jsx';
 import CommitPanel from './sections/CommitPanel.jsx';
@@ -29,6 +29,7 @@ export default function Graph({
   mode = 'demo',
   onBranchSelected,
   onSelectCommit,
+  onDeselectCommit,
 }) {
   const dispatch = useDispatch();
   const theme = useSelector((state) => state.ui.theme);
@@ -90,6 +91,21 @@ export default function Graph({
     onSelectCommit?.(sha);
   };
 
+  const deselectCommit = () => {
+    if (mode === 'demo') setSelectedSha(null);
+    onDeselectCommit?.();
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      if (mode === 'demo') setSelectedSha(null);
+      onDeselectCommit?.();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mode, onDeselectCommit]);
+
   const selectBranch = (name) => {
     setSelectedBranch(name);
     if (mode === 'demo') {
@@ -108,6 +124,7 @@ export default function Graph({
   const selectedCommit = useMemo(() => {
     if (mode === 'repo') return commit ?? null;
     if (commit) return commit;
+    if (!selectedSha) return null;
     if (selectedSha === SELECTED_COMMIT.sha) return SELECTED_COMMIT;
     const item = commits.find((entry) => entry.sha === selectedSha);
     if (!item) return SELECTED_COMMIT;
@@ -207,6 +224,7 @@ export default function Graph({
             onZoomIn={() => changeZoom(25)}
             onZoomOut={() => changeZoom(-25)}
             onSelectCommit={selectCommit}
+            onDeselectCommit={deselectCommit}
             onToggleExpanded={() => setExpanded((value) => !value)}
           />
 

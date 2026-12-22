@@ -9,7 +9,7 @@ export default function CommitPanel({ showFiles, onToggleFiles, commit = SELECTE
         <h2 id="commit-heading" className="commit__eyebrow">
           Выбранный коммит
         </h2>
-        <p className="commit__meta">В репозитории пока нет коммитов.</p>
+        <p className="commit__meta">Выберите коммит на графе.</p>
       </aside>
     );
   }
