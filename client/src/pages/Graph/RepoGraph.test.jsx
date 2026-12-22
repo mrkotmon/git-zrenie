@@ -12,12 +12,21 @@ import {
   getRepoCommits,
   getRepoMeta,
 } from '../../api/github.js';
+import { loadRecentRepos } from '../../lib/recentRepos.js';
+import { reachGoal } from '../../monitoring/analytics.js';
 
 vi.mock('../../api/github.js', () => ({
   getRepoCommits: vi.fn(),
   getRepoMeta: vi.fn(),
   getRepoBranches: vi.fn(),
   getCommitDetails: vi.fn(),
+}));
+vi.mock('../../monitoring/analytics.js', () => ({
+  GOALS: {
+    REPO_OPENED: 'repo_opened',
+    REPO_ERROR: 'repo_error',
+  },
+  reachGoal: vi.fn(),
 }));
 
 const commits = [
@@ -56,10 +65,12 @@ function renderGraph(store = createStore()) {
 
 describe('RepoGraph', () => {
   beforeEach(() => {
+    localStorage.clear();
     vi.mocked(getRepoCommits).mockReset();
     vi.mocked(getRepoMeta).mockReset();
     vi.mocked(getRepoBranches).mockReset();
     vi.mocked(getCommitDetails).mockReset();
+    vi.mocked(reachGoal).mockClear();
 
     vi.mocked(getRepoMeta).mockResolvedValue({ defaultBranch: 'main' });
     vi.mocked(getRepoBranches).mockResolvedValue([
@@ -123,6 +134,32 @@ describe('RepoGraph', () => {
     expect(screen.getByText('search.js')).toBeInTheDocument();
     expect(screen.getByText(/b2c3d4e/)).toBeInTheDocument();
     expect(screen.getByText('ada')).toBeInTheDocument();
+  });
+
+  it('запоминает открытый репозиторий для «Моих разборов»', async () => {
+    vi.mocked(getRepoCommits).mockResolvedValue(commits);
+    renderGraph();
+
+    await screen.findByRole('heading', { name: 'Ветки' });
+    expect(loadRecentRepos()).toMatchObject([{ owner: 'acme', name: 'app' }]);
+  });
+
+  it('отправляет в Метрику открытие графа репозитория', async () => {
+    vi.mocked(getRepoCommits).mockResolvedValue(commits);
+    renderGraph();
+
+    await screen.findByRole('heading', { name: 'Ветки' });
+    expect(reachGoal).toHaveBeenCalledWith('repo_opened', { commits: 2 });
+  });
+
+  it('отправляет в Метрику код ошибки загрузки', async () => {
+    vi.mocked(getRepoCommits).mockRejectedValue(
+      Object.assign(new Error('x'), { code: 'rate_limit' }),
+    );
+    renderGraph();
+
+    await screen.findByRole('alert');
+    expect(reachGoal).toHaveBeenCalledWith('repo_error', { code: 'rate_limit' });
   });
 
   it('показывает ошибку и повторяет загрузку по кнопке', async () => {

@@ -4,7 +4,9 @@ import { Link, useParams } from 'react-router-dom';
 import { Button, CircularProgress } from '@mui/material';
 import AppHeader from '../../components/AppHeader.jsx';
 import { authorName, commitDate, firstLine } from '../../lib/commitStats.js';
+import { rememberRepo } from '../../lib/recentRepos.js';
 import { REPO_ERROR_FALLBACK, REPO_ERROR_TEXT } from '../../lib/repoErrors.js';
+import { GOALS, reachGoal } from '../../monitoring/analytics.js';
 import {
   branchSelected,
   commitSelected,
@@ -69,6 +71,18 @@ export default function RepoGraph() {
 
   const ready = status === 'succeeded' && key === `${owner}/${name}`;
   const activeSha = selectedSha ?? commits[0]?.sha ?? null;
+
+  // Форма на лендинге ведёт сразу в граф, поэтому запоминаем репозиторий и здесь.
+  useEffect(() => {
+    if (ready) {
+      rememberRepo({ owner, name });
+      reachGoal(GOALS.REPO_OPENED, { commits: commits.length });
+    }
+  }, [ready, owner, name, commits.length]);
+
+  useEffect(() => {
+    if (status === 'failed') reachGoal(GOALS.REPO_ERROR, { code: error?.code ?? 'unknown' });
+  }, [status, error]);
 
   useEffect(() => {
     if (!ready || !activeSha) return undefined;
