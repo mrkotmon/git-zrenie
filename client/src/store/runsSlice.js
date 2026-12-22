@@ -81,7 +81,10 @@ const runsSlice = createSlice({
         state.items = state.items.filter((run) => run.id !== action.payload);
       })
       .addCase(deleteRun.rejected, (state, action) => {
-        state.error = action.payload ?? { code: 'request_failed', message: 'Не удалось удалить разбор.' };
+        state.error = action.payload ?? {
+          code: 'request_failed',
+          message: 'Не удалось удалить разбор.',
+        };
       });
   },
 });

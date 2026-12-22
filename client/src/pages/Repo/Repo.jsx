@@ -166,7 +166,8 @@ export default function Repo() {
       <main className="repo-main">
         {ready && saveError && (
           <p className="repo-state repo-state--error" role="status">
-            {SAVE_ERROR_TEXT[saveError.code] ?? 'Не удалось сохранить разбор в истории. Попробуйте позже.'}
+            {SAVE_ERROR_TEXT[saveError.code] ??
+              'Не удалось сохранить разбор в истории. Попробуйте позже.'}
           </p>
         )}
         {(status === 'loading' || status === 'idle') && (

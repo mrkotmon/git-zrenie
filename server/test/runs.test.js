@@ -64,7 +64,9 @@ describe('история разборов API', () => {
     github.fetchProfile.mockResolvedValue({ githubId: 43, login: 'grace', avatarUrl: null });
     const otherCookie = await login('grace');
     expect((await app.inject({ method: 'DELETE', url })).statusCode).toBe(401);
-    expect((await app.inject({ method: 'DELETE', url, headers: { cookie: otherCookie } })).statusCode).toBe(404);
+    expect(
+      (await app.inject({ method: 'DELETE', url, headers: { cookie: otherCookie } })).statusCode,
+    ).toBe(404);
     expect((await app.inject({ method: 'DELETE', url, headers: { cookie } })).statusCode).toBe(204);
     const history = await app.inject({ method: 'GET', url: '/api/runs', headers: { cookie } });
     expect(history.json().runs).toEqual([]);
