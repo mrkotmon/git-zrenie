@@ -9,7 +9,8 @@ import {
 
 const DETAILS_CACHE_TTL = 24 * 60 * 60 * 1000;
 const REPO_CACHE_TTL = 5 * 60 * 1000;
-const RATE_LIMIT_RESERVE = 5;
+// Без входа доступно 60 запросов в час: оставляем запас, чтобы открылись и следующие репозитории.
+const RATE_LIMIT_RESERVE = 20;
 
 function readStored(key, maxAge) {
   try {

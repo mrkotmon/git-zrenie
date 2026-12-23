@@ -78,7 +78,7 @@ Figma: https://www.figma.com/design/0cewODosFvpQXMtYZBgfpq/Untitled?node-id=0-1&
 | Вычисления | Web Worker | анализ 10 000+ коммитов без блокировки интерфейса | G5 |
 | Кэш, PWA | IndexedDB (`idb`), `vite-plugin-pwa` | открытие разбора без сети | по желанию |
 | Backend/API | Node.js 24, Fastify 5 | OAuth, сессии, API истории, доступ к PostgreSQL и GitHub API | используется |
-| Анализ | GitHub REST API на клиенте | получение до 100 коммитов публичного репозитория | используется для страницы репозитория; серверный анализ не выполняется |
+| Данные GitHub | REST и GraphQL API через сервер, без входа — REST напрямую | лимит 5000 запросов в час вместо 60; ветки, PR, ревью, задачи | используется |
 | Хранилища | PostgreSQL 16 через `pg`; PGlite | пользователи, репозитории и история разборов | PostgreSQL при `DATABASE_URL`, иначе локальный PGlite |
 | Тесты | Vitest, Testing Library, Playwright, MSW | unit, компоненты, e2e, моки | используется |
 | Качество | ESLint 10, Prettier | линтеры по требованию методички | используется |
@@ -102,6 +102,7 @@ Figma: https://www.figma.com/design/0cewODosFvpQXMtYZBgfpq/Untitled?node-id=0-1&
 | `users` | `id` (PK), `github_id` (unique), `login`, `avatar_url`, `created_at` | Учёт пользователя после входа через GitHub |
 | `repositories` | `id` (PK), `github_id` (unique, ID репозитория GitHub), `owner_login`, `name`, `url`, `is_private`, `default_branch`, `github_created_at`, `created_at` | Общая запись о репозитории |
 | `runs` | `id`, `user_id`, `repository_id`, `status`, `period_start`, `period_end`, `ref_name`, `result`, `error_code`, `created_at`, `completed_at` | История открытий и параметры разбора пользователя; `status`, `result` и `error_code` пока не используются |
+| `github_tokens` | `user_id` (PK), `token_encrypted`, `updated_at` | Зашифрованный токен GitHub для запросов от имени пользователя |
 | `schema_migrations` | `version`, `applied_at` | Версии применённых миграций схемы |
 | `sprints` (G5) | `id`, `user_id`, `repository_id`, `name`, `start_at`, `end_at`, `branch`, `created_at` | Именованный период для анализа коммитов |
 
@@ -118,8 +119,14 @@ Figma: https://www.figma.com/design/0cewODosFvpQXMtYZBgfpq/Untitled?node-id=0-1&
 2. Сервер перенаправляет на GitHub и запоминает случайный `state` в cookie.
 3. После подтверждения GitHub возвращает пользователя на `/login?code=...&state=...`.
 4. Страница отправляет `code` и `state` на `POST /api/auth/github/callback`.
-5. Сервер сверяет `state`, обменивает код на профиль GitHub, создаёт или обновляет строку в `users` и ставит подписанную httpOnly-cookie сессии. Токен GitHub не сохраняется.
+5. Сервер сверяет `state`, обменивает код на профиль GitHub, создаёт или обновляет строку в `users`, сохраняет зашифрованный токен в `github_tokens` и ставит подписанную httpOnly-cookie сессии.
 6. При следующих посещениях сайт проверяет сессию через `GET /api/auth/me`, выход через `POST /api/auth/logout`.
+
+Права, которые мы просим: `read:user` и `read:project`. Токен зашифрован AES-256-GCM ключом из `SESSION_SECRET` и клиенту не отдаётся. Если сменить `SESSION_SECRET`, пользователям нужно войти заново.
+
+### Данные GitHub
+
+После входа клиент читает GitHub через сервер с токеном пользователя, без входа — напрямую. Маршруты и формат снимка репозитория: [docs/api-github.md](docs/api-github.md).
 
 ### API истории
 

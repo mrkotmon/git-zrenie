@@ -1,6 +1,7 @@
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir } from 'node:fs/promises';
 
 const SCHEMA_FILE = new URL('../../database/initialBd.sql', import.meta.url);
+const MIGRATIONS_DIR = new URL('../../database/migrations/', import.meta.url);
 
 /**
  * Подключение к PostgreSQL. С DATABASE_URL — обычный сервер (например, из Docker),
@@ -30,13 +31,16 @@ export async function createDb({ databaseUrl, dataDir } = {}) {
   };
 }
 
-/** Создаёт таблицы из database/initialBd.sql, если базы ещё нет. */
+/**
+ * Создаёт таблицы из database/initialBd.sql, если базы ещё нет, иначе применяет новые файлы
+ * из database/migrations по порядку имён. initialBd.sql всегда описывает последнюю схему,
+ * поэтому для новой базы все миграции сразу отмечаются применёнными.
+ * Возвращает true, если база создана с нуля.
+ */
 export async function migrate(db) {
   const { rows } = await db.query("SELECT to_regclass('public.users') AS name");
-  if (!rows[0].name) {
-    await db.exec(await readFile(SCHEMA_FILE, 'utf8'));
-    return true;
-  }
+  const created = !rows[0].name;
+  if (created) await db.exec(await readFile(SCHEMA_FILE, 'utf8'));
 
   await db.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -44,14 +48,16 @@ export async function migrate(db) {
       applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
-  const migration = new URL('../../database/migrations/001_runs_history.sql', import.meta.url);
-  const { rows: applied } = await db.query(
-    'SELECT version FROM schema_migrations WHERE version = $1',
-    ['001_runs_history'],
-  );
-  if (applied.length === 0) {
-    await db.exec(await readFile(migration, 'utf8'));
-    await db.query('INSERT INTO schema_migrations (version) VALUES ($1)', ['001_runs_history']);
+
+  const { rows: appliedRows } = await db.query('SELECT version FROM schema_migrations');
+  const applied = new Set(appliedRows.map((row) => row.version));
+  const files = (await readdir(MIGRATIONS_DIR)).filter((file) => file.endsWith('.sql')).sort();
+
+  for (const file of files) {
+    const version = file.replace(/\.sql$/, '');
+    if (applied.has(version)) continue;
+    if (!created) await db.exec(await readFile(new URL(file, MIGRATIONS_DIR), 'utf8'));
+    await db.query('INSERT INTO schema_migrations (version) VALUES ($1)', [version]);
   }
-  return false;
+  return created;
 }

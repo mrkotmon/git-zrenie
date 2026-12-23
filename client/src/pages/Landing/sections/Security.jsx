@@ -11,7 +11,7 @@ const GUARANTEES = [
   {
     icon: lockIcon,
     title: 'Минимум прав',
-    text: 'repo, read:project, read:user — и ничего больше.',
+    text: 'read:project и read:user — и ничего больше.',
   },
   {
     icon: undoIcon,
