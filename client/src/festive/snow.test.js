@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CELL, FLOOR_DEPTH, addSnow, createDrift, createSnow, drawSnow } from './snow.js';
+import {
+  CELL,
+  FLOOR_DEPTH,
+  addSnow,
+  createDrift,
+  createSnow,
+  drawSnow,
+  driftSurface,
+  edgeDrop,
+} from './snow.js';
 import { isFestiveSeason } from './season.js';
 
 const sum = (heights) => heights.reduce((total, value) => total + value, 0);
@@ -31,6 +40,22 @@ describe('сугроб', () => {
     expect(drift.heights[0]).toBeLessThan(2);
     expect(drift.heights.at(-1)).toBeLessThan(2);
   });
+
+  it('повторяет скруглённые углы карточки и не свисает за них', () => {
+    expect(edgeDrop(100, 200, [16, 16])).toBe(0);
+    expect(edgeDrop(0, 200, [16, 16])).toBe(16);
+    expect(edgeDrop(200, 200, [16, 16])).toBe(16);
+
+    const drift = createDrift(200, 9, [16, 16]);
+    for (let i = 0; i < 5000; i += 1) addSnow(drift, (i * 7) % 200, 1);
+    const points = driftSurface(drift, 50, 300, createSnow({ width: 400, height: 400 }));
+    // На крутой части дуги снега нет, а в начале сугроба основание лежит ниже верха карточки.
+    expect(points[0].x).toBeGreaterThan(50 + 4);
+    expect(points.at(-1).x).toBeLessThan(250 - 4);
+    expect(points[0].base).toBeGreaterThan(300);
+    expect(points[Math.floor(points.length / 2)].base).toBe(300);
+    expect(drift.heights[0]).toBe(0);
+  });
 });
 
 describe('снегопад', () => {
@@ -53,6 +78,34 @@ describe('снегопад', () => {
     snow.resize(4000, 3000);
     expect(snow.flakes).toHaveLength(150);
     expect(snow.floor.heights).toHaveLength(4000 / CELL);
+  });
+
+  it('от мышки сдувает ближние снежинки, а дальние не трогает', () => {
+    const paths = [false, true].map((windy) => {
+      const snow = createSnow({ width: 1200, height: 800, random: () => 0.5 });
+      Object.assign(snow.flakes[0], { x: 300, y: 300 });
+      Object.assign(snow.flakes[1], { x: 1000, y: 300 });
+      if (windy) snow.blow(300, 300, 5000, 0);
+      run(snow, 0.5);
+      return snow.flakes.map((flake) => flake.x);
+    });
+    expect(paths[1][0] - paths[0][0]).toBeGreaterThan(15);
+    expect(paths[1][1]).toBeCloseTo(paths[0][1], 1);
+  });
+
+  it('сугроб качается рядом с мышкой и успокаивается', () => {
+    const snow = createSnow({ width: 600, height: 400 });
+    const drift = createDrift(400, 9);
+    drift.heights.fill(6);
+    const tops = () => driftSurface(drift, 0, 200, snow).map(({ top }) => top);
+    const still = tops();
+    snow.blow(200, 200, 600, 0);
+    snow.step(0.016);
+    const shift = tops().map((top, index) => Math.abs(top - still[index]));
+    expect(Math.max(...shift)).toBeGreaterThan(1);
+    expect(shift[0]).toBeLessThan(0.3);
+    run(snow, 5);
+    expect(tops()).toEqual(still);
   });
 
   it('рисует снежинки, сугроб и гирлянду', () => {

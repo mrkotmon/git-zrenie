@@ -60,7 +60,11 @@ function runSnow(canvas) {
     if (x + width > element.parentElement.getBoundingClientRect().right + 1) return null;
     let entry = drifts.get(element);
     if (!entry || Math.abs(entry.width - width) > 1) {
-      entry = { width, drift: createDrift(width, LEDGE_DEPTH) };
+      const style = getComputedStyle(element);
+      const radii = [style.borderTopLeftRadius, style.borderTopRightRadius].map(
+        (value) => Number.parseFloat(value) || 0,
+      );
+      entry = { width, drift: createDrift(width, LEDGE_DEPTH, radii) };
       drifts.set(element, entry);
     }
     return { x, y, width, drift: entry.drift };
@@ -86,12 +90,24 @@ function runSnow(canvas) {
     frame = requestAnimationFrame(tick);
   };
 
+  let pointer = null;
+  const move = ({ clientX: x, clientY: y, timeStamp: at }) => {
+    const seconds = pointer ? (at - pointer.at) / 1000 : 0;
+    // После паузы скорость не вычислить: начинаем отсчёт заново.
+    if (seconds > 0 && seconds < 0.2) {
+      snow.blow(x, y, (x - pointer.x) / seconds, (y - pointer.y) / seconds);
+    }
+    pointer = { x, y, at };
+  };
+
   resize();
   globalThis.addEventListener('resize', resize);
+  globalThis.addEventListener('pointermove', move, { passive: true });
   frame = requestAnimationFrame(tick);
   return () => {
     cancelAnimationFrame(frame);
     globalThis.removeEventListener('resize', resize);
+    globalThis.removeEventListener('pointermove', move);
   };
 }
 

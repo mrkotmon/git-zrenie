@@ -11,27 +11,64 @@ const GROWTH = 1.1;
 const SLOPE = 1.6;
 const BULBS = ['#ff5f57', '#ffc247', '#41c987', '#4aa3ff', '#e76bd0'];
 
-export function createDrift(width, depth) {
-  return { heights: new Float32Array(Math.max(1, Math.ceil(width / CELL))), depth };
+// Насколько далеко от курсора шевелится снег и как быстро успокаивается, в долях за секунду.
+const REACH = 130;
+const CALM = 2.2;
+const MAX_WIND = 900;
+
+/** Насколько верхний край карточки опущен в точке x из-за скруглённых углов. */
+export function edgeDrop(x, width, radii = [0, 0]) {
+  const [left, right] = radii;
+  const inside = x < left ? left - x : x > width - right ? x - (width - right) : 0;
+  const radius = x < left ? left : right;
+  return inside > 0 ? radius - Math.sqrt(Math.max(0, radius ** 2 - inside ** 2)) : 0;
+}
+
+/**
+ * radii — скругления левого и правого верхних углов. На крутой части дуги снег не держится,
+ * поэтому сугроб начинается там, где наклон меньше 45°.
+ */
+export function createDrift(width, depth, radii = [0, 0]) {
+  const slope = 1 - Math.SQRT1_2;
+  return {
+    heights: new Float32Array(Math.max(1, Math.ceil(width / CELL))),
+    depth,
+    width,
+    radii,
+    first: Math.ceil((radii[0] * slope) / CELL),
+    last: Math.max(1, Math.ceil(width / CELL)) - 1 - Math.ceil((radii[1] * slope) / CELL),
+  };
 }
 
 /** Кладёт снежинку в сугроб. Лишний снег осыпается к соседям, у краёв сугроб сходит на нет. */
-export function addSnow({ heights, depth }, x, amount) {
-  const last = heights.length - 1;
-  let cell = Math.min(last, Math.max(0, Math.floor(x / CELL)));
+export function addSnow({ heights, depth, first, last }, x, amount) {
+  let cell = Math.min(last, Math.max(first, Math.floor(x / CELL)));
   for (let moves = 0; moves < 60; moves += 1) {
-    const left = cell > 0 ? heights[cell - 1] : Infinity;
+    const left = cell > first ? heights[cell - 1] : Infinity;
     const right = cell < last ? heights[cell + 1] : Infinity;
     const lower = left <= right ? cell - 1 : cell + 1;
     if (heights[cell] + amount - Math.min(left, right) <= SLOPE) break;
     cell = lower;
   }
-  const edge = Math.min(1, (Math.min(cell, last - cell) + 1) / 6);
+  const edge = Math.min(1, (Math.min(cell - first, last - cell) + 1) / 6);
   heights[cell] = Math.min(depth * edge, heights[cell] + amount);
 }
 
+/** От 0 до 1: сильнее всего у курсора, на расстоянии REACH почти незаметно. */
+function influence(wind, x, y) {
+  return Math.exp(-((x - wind.x) ** 2 + (y - wind.y) ** 2) / (REACH * REACH * 0.5));
+}
+
 export function createSnow({ width, height, random = Math.random }) {
-  const snow = { width, height, time: 0, flakes: [], floor: createDrift(width, FLOOR_DEPTH) };
+  const snow = {
+    width,
+    height,
+    time: 0,
+    flakes: [],
+    floor: createDrift(width, FLOOR_DEPTH),
+    // Ветер от мышки: где она прошла и с какой скоростью.
+    wind: { x: 0, y: 0, vx: 0, vy: 0 },
+  };
 
   const reset = (flake, y) => {
     flake.x = random() * snow.width;
@@ -41,6 +78,8 @@ export function createSnow({ width, height, random = Math.random }) {
     flake.speed = 22 + flake.size * 16 + random() * 14;
     flake.sway = 8 + random() * 16;
     flake.phase = random() * Math.PI * 2;
+    flake.vx = 0;
+    flake.vy = 0;
     return flake;
   };
 
@@ -53,17 +92,33 @@ export function createSnow({ width, height, random = Math.random }) {
     snow.flakes.length = count;
   };
 
+  /** Мышка сдвинулась: vx и vy — её скорость в пикселях за секунду. */
+  snow.blow = (x, y, vx, vy) => {
+    const limit = (value) => Math.max(-MAX_WIND, Math.min(MAX_WIND, value));
+    snow.wind = { x, y, vx: limit(vx), vy: limit(vy) };
+  };
+
   /** ledges: [{ x, y, width, drift }] — верхние края карточек в координатах окна. */
   snow.step = (seconds, ledges = []) => {
     snow.time += seconds;
+    const { wind } = snow;
+    const calm = Math.exp(-CALM * seconds);
     for (const flake of snow.flakes) {
       const before = flake.y;
-      flake.y += flake.speed * seconds;
-      flake.x += Math.sin(snow.time * 0.8 + flake.phase) * flake.sway * seconds;
+      const near = influence(wind, flake.x, flake.y);
+      // Мелкие снежинки легче, их сдувает сильнее.
+      flake.vx = (flake.vx + (wind.vx * near * seconds * 6) / flake.size) * calm;
+      flake.vy = (flake.vy + (wind.vy * near * seconds * 3) / flake.size) * calm;
+      flake.y += (flake.speed + flake.vy) * seconds;
+      flake.x +=
+        flake.vx * seconds + Math.sin(snow.time * 0.8 + flake.phase) * flake.sway * seconds;
 
       const ledge = ledges.find(
-        ({ x, y, width: span }) =>
-          before <= y && flake.y > y && flake.x >= x && flake.x <= x + span,
+        ({ x, y, width: span, drift }) =>
+          flake.x >= x &&
+          flake.x <= x + span &&
+          before <= y + edgeDrop(flake.x - x, span, drift.radii) &&
+          flake.y > y + edgeDrop(flake.x - x, span, drift.radii),
       );
       if (ledge) {
         addSnow(ledge.drift, flake.x - ledge.x, flake.size * GROWTH);
@@ -71,33 +126,61 @@ export function createSnow({ width, height, random = Math.random }) {
       } else if (flake.y >= snow.height) {
         addSnow(snow.floor, flake.x, flake.size * GROWTH);
         reset(flake, -5);
+      } else if (flake.x < -40 || flake.x > snow.width + 40) {
+        reset(flake, -5);
       }
     }
+    wind.vx *= calm;
+    wind.vy *= calm;
   };
 
   snow.resize(width, height);
   return snow;
 }
 
-function drawDrift(ctx, { heights }, x, y, width, colors) {
-  if (!heights.some((value) => value > 0.4)) return;
-  // Среднее по соседям сглаживает отдельные комки: сугроб выглядит пологим.
-  const surface = (index) => {
+/**
+ * Поверхность сугроба: точки { x, base, top } только там, где лежит снег. base повторяет край
+ * карточки вместе со скруглением, top качается, когда рядом проходит мышка.
+ */
+export function driftSurface({ heights, first, last, width, radii, depth }, x, y, snow) {
+  const { wind, time } = snow;
+  const strength = Math.min(1, Math.hypot(wind.vx, wind.vy) / 500);
+  const points = [];
+  for (let i = first; i <= last; i += 1) {
+    // Среднее по соседям сглаживает отдельные комки: сугроб выглядит пологим.
     let total = 0;
-    for (let k = -3; k <= 3; k += 1) total += heights[index + k] ?? 0;
-    return y - total / 7;
-  };
-  const trace = () => {
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    for (let i = 1; i < heights.length; i += 1) ctx.lineTo(x + i * CELL, surface(i));
-    ctx.lineTo(x + width, y);
-  };
-  trace();
+    for (let k = -3; k <= 3; k += 1) total += heights[i + k] ?? 0;
+    // К краям сугроб сходит на нет плавно, без ступеньки.
+    const height = (total / 7) * Math.min(1, Math.min(i - first, last - i) / 5);
+    const at = Math.min(width, i * CELL);
+    const base = y + edgeDrop(at, width, radii);
+    const near = strength > 0.01 ? strength * influence(wind, x + at, base) : 0;
+    const wave = Math.sin((x + at) * 0.06 - time * 9) * near * Math.min(height, depth) * 0.45;
+    points.push({ x: x + at, base, top: base - Math.max(0, height + wave) });
+  }
+  return points;
+}
+
+function drawDrift(ctx, drift, x, y, snow, colors) {
+  const points = driftSurface(drift, x, y, snow);
+  if (!points.some(({ base, top }) => base - top > 0.4)) return;
+
+  ctx.beginPath();
+  points.forEach(({ x: at, top }, i) => (i === 0 ? ctx.moveTo(at, top) : ctx.lineTo(at, top)));
+  for (const { x: at, base } of points.toReversed()) ctx.lineTo(at, base);
   ctx.closePath();
   ctx.fillStyle = colors.drift;
   ctx.fill();
-  trace();
+
+  // Контур ведём только по снегу: на пустом месте он выглядел бы лишней чертой.
+  ctx.beginPath();
+  let drawing = false;
+  for (const { x: at, base, top } of points) {
+    const covered = base - top > 0.6;
+    if (covered && drawing) ctx.lineTo(at, top);
+    else if (covered) ctx.moveTo(at, top);
+    drawing = covered;
+  }
   ctx.strokeStyle = colors.shade;
   ctx.lineWidth = 1;
   ctx.stroke();
@@ -136,8 +219,8 @@ function drawGarland(ctx, { y, width }, time) {
 export function drawSnow(ctx, snow, { ledges = [], garland = null, colors }) {
   ctx.clearRect(0, 0, snow.width, snow.height);
   if (garland) drawGarland(ctx, garland, snow.time);
-  for (const { x, y, width, drift } of ledges) drawDrift(ctx, drift, x, y, width, colors);
-  drawDrift(ctx, snow.floor, 0, snow.height, snow.width, colors);
+  for (const { x, y, drift } of ledges) drawDrift(ctx, drift, x, y, snow, colors);
+  drawDrift(ctx, snow.floor, 0, snow.height, snow, colors);
 
   ctx.fillStyle = colors.flake;
   for (const { x, y, size } of snow.flakes) {

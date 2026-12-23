@@ -39,6 +39,9 @@ describe('новогоднее оформление', () => {
     expect(canvas()).toHaveAttribute('aria-hidden', 'true');
     act(() => frames.shift()(1000));
     act(() => frames.shift()(1016));
+    fireEvent.pointerMove(window, { clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(window, { clientX: 60, clientY: 10 });
+    act(() => frames.shift()(1032));
     expect(frames).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Снег и гирлянда' }));
