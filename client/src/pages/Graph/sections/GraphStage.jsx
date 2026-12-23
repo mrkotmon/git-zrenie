@@ -122,6 +122,7 @@ export default function GraphStage({
   expanded,
   nodeStyleLabel,
   sprintLabel,
+  note,
   zoom,
   onReset,
   onRotate,
@@ -194,6 +195,8 @@ export default function GraphStage({
       selectedCommit,
       selectedBranch,
       hideSelectedLabel: showFiles,
+      // Пояснение о пустом спринте выводим обычным текстом поверх сцены.
+      ...(note ? { emptyText: '' } : {}),
     });
   }, [
     size,
@@ -213,6 +216,7 @@ export default function GraphStage({
     panY,
     theme,
     accent,
+    note,
   ]);
 
   useEffect(() => {
@@ -296,6 +300,12 @@ export default function GraphStage({
         panY={panY}
         height={size.height}
       />
+
+      {note && (
+        <p className="graph-stage__note" role="status">
+          {note}
+        </p>
+      )}
 
       <p className="graph-stage__meta">
         Узлы: {nodeStyleLabel} · {sprintLabel} · масштаб {zoom}%

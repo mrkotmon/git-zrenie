@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classifyBranches } from './branches.js';
-import { buildGraph } from './graph.js';
+import { buildGraph, historyStart, NO_LIMITS } from './graph.js';
 import { NOW, branch, commit, merged, snapshot } from '../test/snapshotFactory.js';
 
 const at = (sha, day, ...parents) => commit(sha, `2026-06-${day}`, { parents });
@@ -91,5 +91,28 @@ describe('buildGraph', () => {
     });
     expect([...commits.values()].every((item) => item.branch === 'main')).toBe(true);
     expect(buildGraph({ commits: [], branches: [], pullRequests: [] }, [])).toEqual([]);
+  });
+});
+
+describe('история для спринтов', () => {
+  it('без ограничений отдаёт все коммиты, а не последние сто', () => {
+    const shas = Array.from({ length: 130 }, (_, i) => `m${i}`);
+    const data = snapshot({
+      main: shas,
+      commits: shas.map((sha, i) => commit(sha, '2026-06-01', { parents: [`m${i + 1}`] })),
+    });
+    data.branches[0].headSha = 'm0';
+    expect(buildGraph(data, [])).toHaveLength(100);
+    expect(buildGraph(data, [], NO_LIMITS)).toHaveLength(130);
+  });
+
+  it('знает, с какой даты загружена история', () => {
+    const data = snapshot({ main: ['m4', 'm3'], commits: line.slice(0, 2) });
+    expect(historyStart(data)).toBeNull();
+    data.truncated.commits = true;
+    expect(historyStart(data)).toBe('2026-06-15T10:00:00.000Z');
+    // Сервер читал с этой даты: раньше неё смотреть нечего, позже — всё загружено.
+    data.since = '2026-06-01T00:00:00Z';
+    expect(historyStart(data)).toBe('2026-06-01T00:00:00.000Z');
   });
 });

@@ -6,6 +6,7 @@ import repoReducer from './repoSlice.js';
 import runsReducer from './runsSlice.js';
 import uiReducer from './uiSlice.js';
 import settingsReducer from './settingsSlice.js';
+import sprintsReducer from './sprintsSlice.js';
 
 export function createStore(preloadedState) {
   return configureStore({
@@ -16,6 +17,7 @@ export function createStore(preloadedState) {
       runs: runsReducer,
       ui: uiReducer,
       settings: settingsReducer,
+      sprints: sprintsReducer,
       analysis: analysisReducer,
     },
     preloadedState,

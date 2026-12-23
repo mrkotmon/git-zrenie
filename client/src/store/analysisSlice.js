@@ -2,6 +2,7 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { runAnalysis } from '../analysis/client.js';
 import { commitsForFiles } from '../analysis/modules.js';
 import { time } from '../analysis/common.js';
+import { historyStart } from '../analysis/graph.js';
 import { assembleSnapshot, getCommitFiles, getSnapshot } from '../api/snapshot.js';
 import { getRepoJson } from '../api/github.js';
 import { isGithubViaServer, sessionKnown } from '../api/githubTransport.js';
@@ -14,20 +15,10 @@ const loaded = new Map();
 const keyOf = ({ owner, name }) => `${owner}/${name}`.toLowerCase();
 const failure = (error) => ({ code: error.code ?? 'unknown', message: error.message });
 
-/** Последний коммит, до которого дочитана история основной ветки. */
-function oldestCommit(snapshot) {
-  const base = snapshot.branches.find((branch) => branch.isDefault);
-  const shas = new Set(base?.commits ?? []);
-  return Math.min(
-    ...snapshot.commits.filter((c) => shas.has(c.sha)).map((c) => time(c.committedAt)),
-  );
-}
-
 function covers(snapshot, since) {
-  if (!since || !snapshot.truncated.commits) return true;
-  // С этой даты сервер уже читал и дошёл до своего предела: повтор ничего не добавит.
-  if (snapshot.since && time(snapshot.since) <= time(since)) return true;
-  return oldestCommit(snapshot) <= time(since);
+  if (!since) return true;
+  const from = historyStart(snapshot);
+  return from === null || time(from) <= time(since);
 }
 
 /**
@@ -75,14 +66,16 @@ function ensureFiles(entry, { owner, name }) {
  * Статусы веток и линии графа. С сервером берём полный снимок. Без входа используем то, что граф
  * уже загрузил, и добавляем один запрос — список PR: без него слитую через squash ветку
  * не отличить от заброшенной.
+ *
+ * since — начало выбранного спринта, если он старше загруженной истории.
  */
 export const loadGraph = createAsyncThunk(
   'analysis/loadGraph',
-  async ({ owner, name }, { getState, signal, rejectWithValue }) => {
+  async ({ owner, name, since = null }, { getState, signal, rejectWithValue }) => {
     try {
       await sessionKnown(signal);
       if (isGithubViaServer()) {
-        const entry = await ensureLoaded({ owner, name });
+        const entry = await ensureLoaded({ owner, name, since });
         await entry.info;
         return await runAnalysis('graph', { key: entry.key, now: Date.now() });
       }
@@ -162,7 +155,17 @@ const emptyReport = {
 };
 
 const initialState = {
-  branches: { key: null, status: 'idle', items: {}, commits: [], error: null },
+  branches: {
+    key: null,
+    status: 'idle',
+    items: {},
+    commits: [],
+    // Все загруженные коммиты для фильтра по спринтам; commits — только последние.
+    history: [],
+    historyFrom: null,
+    suggestedSprints: [],
+    error: null,
+  },
   onboarding: emptyReport,
   sprint: emptyReport,
 };
@@ -188,6 +191,9 @@ const analysisSlice = createSlice({
         if (state.branches.key !== key) {
           state.branches.items = {};
           state.branches.commits = [];
+          state.branches.history = [];
+          state.branches.historyFrom = null;
+          state.branches.suggestedSprints = [];
         }
         state.branches = { ...state.branches, key, status: 'loading', error: null };
       })
@@ -198,6 +204,9 @@ const analysisSlice = createSlice({
           payload.branches.map((branch) => [branch.name, branch]),
         );
         state.branches.commits = payload.commits;
+        state.branches.history = payload.history;
+        state.branches.historyFrom = payload.historyFrom;
+        state.branches.suggestedSprints = payload.sprints;
       })
       .addCase(loadGraph.rejected, (state, { payload, meta }) => {
         if (meta.aborted || state.branches.key !== keyOf(meta.arg)) return;
