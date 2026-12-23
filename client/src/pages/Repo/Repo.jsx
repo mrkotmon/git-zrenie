@@ -147,19 +147,19 @@ export default function Repo() {
             <span className="repo-header__slash">/</span>
             <strong>{name}</strong>
           </h1>
-          <a
-            className="repo-header__github"
-            href={`https://github.com/${owner}/${name}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Репозиторий на GitHub
-          </a>
         </div>
         <AnalysisNav owner={owner} name={name} />
       </AppHeader>
 
       <main className="repo-main">
+        <a
+          className="repo-main__github"
+          href={`https://github.com/${owner}/${name}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Репозиторий на GitHub
+        </a>
         {ready && saveError && (
           <p className="repo-state repo-state--error" role="status">
             {SAVE_ERROR_TEXT[saveError.code] ??

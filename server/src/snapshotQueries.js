@@ -31,7 +31,16 @@ query Repository($owner: String!, $name: String!, $refsAfter: String) {
       pageInfo { hasNextPage endCursor }
       nodes {
         name
-        target { oid ... on Commit { committedDate author { name user { login } } } }
+        target {
+          oid
+          ... on Commit {
+            message
+            authoredDate
+            committedDate
+            parents(first: 5) { nodes { oid } }
+            author { name avatarUrl user { login } }
+          }
+        }
       }
     }
     releases(first: 30, orderBy: { field: CREATED_AT, direction: DESC }) {
@@ -76,6 +85,25 @@ query Compare($owner: String!, $name: String!, $base: String!, $commits: Int!, $
         )
         .join('\n      ')}
     }
+  }
+}
+${COMMIT_FIELDS}`;
+}
+
+/** Последние коммиты нескольких веток: запасной путь, когда GitHub не ответил на сравнение. */
+export function branchHistoryQuery(count) {
+  const indexes = Array.from({ length: count }, (_, index) => index);
+  return `
+query BranchHistory($owner: String!, $name: String!, $commits: Int!, ${indexes
+    .map((index) => `$h${index}: String!`)
+    .join(', ')}) {
+  repository(owner: $owner, name: $name) {
+    ${indexes
+      .map(
+        (index) =>
+          `b${index}: ref(qualifiedName: $h${index}) { target { ... on Commit { history(first: $commits) { nodes { ...CommitFields } } } } }`,
+      )
+      .join('\n    ')}
   }
 }
 ${COMMIT_FIELDS}`;

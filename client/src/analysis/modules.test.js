@@ -145,4 +145,38 @@ describe('экран «Новичку»', () => {
       'Релиз v1',
     ]);
   });
+
+  describe('история проекта без релизов', () => {
+    const titles = (pullRequests) => {
+      const plain = snapshot({ branches: [branch('main', { isDefault: true })], pullRequests });
+      const modules = analyzeModules(plain, {}, { now: NOW });
+      return analyzeOnboarding(plain, {}, modules, { now: NOW })
+        .timeline.filter((event) => event.kind === 'pull')
+        .map((event) => event.title);
+    };
+    const at = (number, mergedAt, additions) =>
+      merged(number, `f${number}`, '2026-11-01', {
+        title: `T${number}`,
+        url: `u${number}`,
+        mergedAt,
+        additions,
+        deletions: 0,
+      });
+
+    it('показывает крупнейший PR каждого месяца', () => {
+      expect(
+        titles([
+          at(3, '2026-11-20T12:00:00Z', 5),
+          at(2, '2026-11-10T12:00:00Z', 900),
+          at(1, '2026-10-10T12:00:00Z', 1),
+        ]),
+      ).toEqual(['PR #1: T1', 'Крупнейший из 2 PR ноября — #2: T2']);
+    });
+
+    it('без размеров PR называет последний, а не крупнейший', () => {
+      expect(titles([at(1, '2026-11-10T12:00:00Z', 0), at(2, '2026-11-20T12:00:00Z', 0)])).toEqual([
+        'Последний из 2 PR ноября — #2: T2',
+      ]);
+    });
+  });
 });

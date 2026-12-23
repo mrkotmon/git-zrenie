@@ -132,7 +132,13 @@ export function registerGithubRoutes(app, { db, vault, api, currentUser }) {
       let pending = snapshots.get(key);
       if (!pending) {
         // В кэше лежит обещание: одновременные запросы трёх экранов читают GitHub один раз.
-        pending = buildSnapshot(api, token, { owner, name, since });
+        pending = buildSnapshot(api, token, {
+          owner,
+          name,
+          since,
+          onWarning: (details) =>
+            request.log.warn({ repo: key, ...details }, 'GitHub отдал не все ветки'),
+        });
         snapshots.set(key, pending);
         pending.catch(() => snapshots.delete(key));
       }

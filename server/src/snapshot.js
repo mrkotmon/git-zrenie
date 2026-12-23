@@ -5,6 +5,7 @@ import {
   PROJECTS_QUERY,
   PULLS_QUERY,
   REPOSITORY_QUERY,
+  branchHistoryQuery,
   compareQuery,
 } from './snapshotQueries.js';
 
@@ -124,6 +125,26 @@ function toProject(items) {
   return boards.find((board) => board.status) ?? boards[0] ?? null;
 }
 
+/**
+ * Собственные коммиты ветки. Лучший источник — сравнение с основной. Если GitHub его не дал,
+ * берём последние коммиты ветки без тех, что есть в основной, а в крайнем случае — один последний.
+ */
+function branchCommits(ref, { comparison, recent, mainOrder, knownFrom }) {
+  if (comparison) {
+    const own = nodes(comparison.commits);
+    const { aheadBy, behindBy } = comparison;
+    return { own, aheadBy, behindBy, truncated: aheadBy > own.length };
+  }
+  const behind = mainOrder.get(ref.target?.oid);
+  if (behind !== undefined) return { own: [], aheadBy: 0, behindBy: behind, truncated: false };
+
+  const list = recent ?? (ref.target?.committedDate ? [ref.target] : []);
+  const own = list.filter((node) => !mainOrder.has(node.oid) && node.committedDate >= knownFrom);
+  // Дошли до общего с основной коммита — значит, прочитали ветку целиком.
+  const complete = list.some((node) => mainOrder.has(node.oid));
+  return { own, aheadBy: complete ? own.length : null, behindBy: null, truncated: !complete };
+}
+
 async function mapLimit(items, limit, task) {
   const results = new Array(items.length);
   let next = 0;
@@ -141,7 +162,11 @@ async function mapLimit(items, limit, task) {
  * Снимок публичного репозитория: всё, что нужно графу, экрану новичка и экрану спринта.
  * Формат описан в docs/api-github.md. since — начало самого раннего нужного спринта.
  */
-export async function buildSnapshot(api, token, { owner, name, since = null }) {
+export async function buildSnapshot(
+  api,
+  token,
+  { owner, name, since = null, onWarning = () => {} },
+) {
   const variables = { owner, name };
 
   /** Читает страницы списка; если GitHub не успевает ответить, уменьшает страницу. */
@@ -216,33 +241,66 @@ export async function buildSnapshot(api, token, { owner, name, since = null }) {
       maxItems: since ? MAX_COMMITS_SINCE : DEFAULT_COMMITS,
     });
 
-  const readComparisons = async () => {
-    const compared = others.slice(0, MAX_COMPARED_BRANCHES);
+  /**
+   * Читает ветки пачками. ask строит запрос, pick достаёт ответ по ветке или null.
+   * Возвращает найденное; о пропусках сообщает в журнал — иначе ветки пропадали бы молча.
+   */
+  const readBranches = async (refsToRead, size, { step, ask, pick }) => {
     const batches = [];
-    for (let i = 0; i < compared.length; i += COMPARE_BATCH) {
-      batches.push(compared.slice(i, i + COMPARE_BATCH));
-    }
+    for (let i = 0; i < refsToRead.length; i += size) batches.push(refsToRead.slice(i, i + size));
     const result = new Map();
+    const problems = new Set();
     await mapLimit(batches, 3, async (batch) => {
-      const heads = Object.fromEntries(batch.map((ref, i) => [`h${i}`, ref.name]));
       try {
-        const { data } = await api.graphql(token, compareQuery(batch.length), {
+        const { data, errors } = await ask(batch);
+        for (const error of errors) problems.add(error.message ?? error.type);
+        batch.forEach((ref, index) => {
+          const found = pick(data, index);
+          if (found) result.set(ref.name, found);
+        });
+      } catch (error) {
+        // Без ответа ветка останется в списке с одним последним коммитом.
+        if (error.code !== 'github_unavailable') throw error;
+        problems.add(error.message);
+      }
+    });
+    const missing = refsToRead.length - result.size;
+    if (missing > 0) onWarning({ step, missing, problems: [...problems].slice(0, 5) });
+    return result;
+  };
+
+  const readComparisons = (list) =>
+    readBranches(list, COMPARE_BATCH, {
+      step: 'compare',
+      ask: (batch) =>
+        api.graphql(token, compareQuery(batch.length), {
           ...variables,
           base,
           commits: COMMITS_PER_BRANCH,
-          ...heads,
-        });
-        batch.forEach((ref, i) => {
-          const comparison = data?.repository?.ref?.[`b${i}`];
-          if (comparison) result.set(ref.name, comparison);
-        });
-      } catch (error) {
-        // Без сравнения ветка останется в списке с датой последнего коммита.
-        if (error.code !== 'github_unavailable') throw error;
-      }
+          ...Object.fromEntries(batch.map((ref, i) => [`h${i}`, ref.name])),
+        }),
+      pick: (data, index) => {
+        const comparison = data?.repository?.ref?.[`b${index}`];
+        // Бывает, что счётчик пришёл, а сами коммиты — нет: такой ответ неполный.
+        const empty = comparison?.aheadBy > 0 && nodes(comparison.commits).length === 0;
+        return empty ? null : comparison;
+      },
     });
-    return result;
-  };
+
+  const readBranchHistory = (list) =>
+    readBranches(list, COMPARE_BATCH, {
+      step: 'branch-history',
+      ask: (batch) =>
+        api.graphql(token, branchHistoryQuery(batch.length), {
+          ...variables,
+          commits: COMMITS_PER_BRANCH,
+          ...Object.fromEntries(batch.map((ref, i) => [`h${i}`, `refs/heads/${ref.name}`])),
+        }),
+      pick: (data, index) => {
+        const found = nodes(data?.repository?.[`b${index}`]?.target?.history);
+        return found.length > 0 ? found : null;
+      },
+    });
 
   const readList = (query, field, extraDone) =>
     readPages({
@@ -274,11 +332,16 @@ export async function buildSnapshot(api, token, { owner, name, since = null }) {
 
   const [history, comparisons, pulls, issues, projects] = await Promise.all([
     defaultBranch ? readHistory() : { items: [], truncated: false },
-    defaultBranch ? readComparisons() : new Map(),
+    defaultBranch ? readComparisons(others.slice(0, MAX_COMPARED_BRANCHES)) : new Map(),
     readList(PULLS_QUERY, 'pullRequests', reachedSince),
     readList(ISSUES_QUERY, 'issues', reachedSince),
     readProjects(),
   ]);
+
+  const notCompared = defaultBranch
+    ? others.slice(0, MAX_COMPARED_BRANCHES).filter((ref) => !comparisons.has(ref.name))
+    : [];
+  const branchHistory = await readBranchHistory(notCompared);
 
   // 3. Дерево файлов нужно маршруту чтения; без него остальной снимок всё равно полезен.
   let tree = [];
@@ -314,9 +377,16 @@ export async function buildSnapshot(api, token, { owner, name, since = null }) {
       truncated: history.truncated,
     });
   }
+  const mainOrder = new Map(history.items.map((node, index) => [node.oid, index]));
+  // Раньше этой даты история основной ветки не прочитана: чьи коммиты старше, сказать нельзя.
+  const knownFrom = history.truncated ? history.items.at(-1).committedDate : '';
   for (const ref of others) {
-    const comparison = comparisons.get(ref.name);
-    const own = nodes(comparison?.commits);
+    const { own, aheadBy, behindBy, truncated } = branchCommits(ref, {
+      comparison: comparisons.get(ref.name),
+      recent: branchHistory.get(ref.name),
+      mainOrder,
+      knownFrom,
+    });
     for (const node of own) if (!commits.has(node.oid)) commits.set(node.oid, toCommit(node));
     branches.push({
       name: ref.name,
@@ -324,14 +394,14 @@ export async function buildSnapshot(api, token, { owner, name, since = null }) {
       headSha: ref.target?.oid ?? null,
       lastCommitAt: ref.target?.committedDate ?? null,
       lastAuthor: ref.target?.author?.user?.login ?? ref.target?.author?.name ?? null,
-      // null — ветку не сравнивали с основной: веток слишком много или GitHub не ответил.
-      aheadBy: comparison?.aheadBy ?? null,
-      behindBy: comparison?.behindBy ?? null,
+      // null — GitHub не сравнил ветку с основной.
+      aheadBy,
+      behindBy,
       // Только собственные коммиты ветки, которых нет в основной; новые идут первыми.
       commits: own
         .toSorted((a, b) => b.committedDate.localeCompare(a.committedDate))
         .map((node) => node.oid),
-      truncated: (comparison?.aheadBy ?? 0) > own.length,
+      truncated,
     });
   }
 
