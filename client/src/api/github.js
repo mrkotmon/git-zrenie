@@ -221,3 +221,9 @@ export async function getCommitDetails(owner, repo, sha, { signal, fetchImpl } =
       : [],
   };
 }
+
+/** GET к GitHub с общим разбором ошибок: для запросов, у которых нет отдельной функции. */
+export function getRepoJson(owner, repo, suffix, options) {
+  assertValidRepository(owner, repo);
+  return fetchGitHubJson(repoPath(owner, repo, suffix), options);
+}

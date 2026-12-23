@@ -12,6 +12,7 @@ import {
   getCommitDetails,
   getRateLimit,
   getRepoBranches,
+  getRepoJson,
   getRepoCommits,
   getRepoMeta,
 } from '../../api/github.js';
@@ -24,6 +25,7 @@ vi.mock('../../api/github.js', () => ({
   getRepoBranches: vi.fn(),
   getCommitDetails: vi.fn(),
   getRateLimit: vi.fn(),
+  getRepoJson: vi.fn(),
 }));
 vi.mock('../../api/runs.js', () => ({ saveRun: vi.fn(), fetchRuns: vi.fn(), deleteRun: vi.fn() }));
 vi.mock('../../monitoring/analytics.js', () => ({
@@ -80,6 +82,8 @@ describe('RepoGraph', () => {
     vi.mocked(reachGoal).mockClear();
     vi.mocked(getRateLimit).mockReset();
     vi.mocked(getRateLimit).mockResolvedValue(60);
+    vi.mocked(getRepoJson).mockReset();
+    vi.mocked(getRepoJson).mockRejectedValue(new Error('Нет сети'));
 
     vi.mocked(getRepoMeta).mockResolvedValue({ defaultBranch: 'main' });
     vi.mocked(getRepoBranches).mockResolvedValue([
@@ -126,6 +130,37 @@ describe('RepoGraph', () => {
     expect(await screen.findByText('README.md')).toBeInTheDocument();
     expect(screen.getByText('+10')).toBeInTheDocument();
     expect(screen.getByText('−3')).toBeInTheDocument();
+  });
+
+  it('заменяет «Ветка» на настоящий статус из расчётов', async () => {
+    const shaOf = (letter) => letter.repeat(12);
+    vi.mocked(getRepoCommits).mockResolvedValue(commits);
+    vi.mocked(getRepoBranches).mockResolvedValue([
+      { name: 'main', sha: 'a1b2c3d4e5f6' },
+      { name: 'feature/done', sha: shaOf('b') },
+      { name: 'feature/old', sha: shaOf('c') },
+    ]);
+    vi.mocked(getCommitDetails).mockResolvedValue({
+      additions: 1,
+      deletions: 0,
+      files: [],
+      date: '2020-01-01T00:00:00Z',
+      parents: [],
+    });
+    vi.mocked(getRepoJson).mockResolvedValue([
+      {
+        number: 1,
+        state: 'closed',
+        created_at: '2020-01-01T00:00:00Z',
+        merged_at: '2020-01-02T00:00:00Z',
+        head: { ref: 'feature/done', sha: shaOf('b') },
+        base: { ref: 'main' },
+      },
+    ]);
+    renderGraph();
+    expect(await screen.findByRole('button', { name: 'feature/done, Слита' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^feature\/old, Заброшена/ })).toBeInTheDocument();
+    expect(getRepoJson).toHaveBeenCalledTimes(1);
   });
 
   it('при выборе ветки показывает её последний коммит', async () => {

@@ -185,6 +185,7 @@ const initialState = {
   metaError: null,
   details: emptyDetails,
   graphDetails: {},
+  extrasStatus: 'idle',
 };
 
 const repoSlice = createSlice({
@@ -216,6 +217,7 @@ const repoSlice = createSlice({
         state.metaError = null;
         state.details = emptyDetails;
         state.graphDetails = {};
+        state.extrasStatus = 'idle';
       })
       .addCase(loadCommits.fulfilled, (state, action) => {
         state.status = 'succeeded';
@@ -269,6 +271,7 @@ const repoSlice = createSlice({
       .addCase(loadGraphExtras.fulfilled, (state, action) => {
         if (state.key !== action.payload.key) return;
         state.graphDetails = { ...state.graphDetails, ...action.payload.details };
+        state.extrasStatus = 'succeeded';
       });
   },
 });

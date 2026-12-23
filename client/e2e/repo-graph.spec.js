@@ -31,6 +31,17 @@ const branchDetails = {
   files: [{ filename: 'search.js' }],
 };
 
+const pulls = [
+  {
+    number: 7,
+    state: 'closed',
+    created_at: '2026-11-01T10:00:00Z',
+    merged_at: '2026-11-02T10:00:00Z',
+    head: { ref: 'feature/search', sha: 'b2c3d4e5f6a1' },
+    base: { ref: 'main' },
+  },
+];
+
 test('ссылка на репозиторий открывает граф с данными репозитория', async ({ page }) => {
   await page.route('https://api.github.com/rate_limit', (route) =>
     route.fulfill({ json: { resources: { core: { remaining: 50 } } } }),
@@ -40,6 +51,9 @@ test('ссылка на репозиторий открывает граф с д
 
     if (url.includes('/branches')) {
       return route.fulfill({ json: branches });
+    }
+    if (url.includes('/pulls')) {
+      return route.fulfill({ json: pulls });
     }
     if (url.includes('/commits/') && !url.includes('/commits?')) {
       if (url.includes('b2c3d4e5f6a1')) {
@@ -59,12 +73,14 @@ test('ссылка на репозиторий открывает граф с д
 
   await expect(page).toHaveURL(/\/repo\/acme\/app\/graph$/);
   await expect(page.getByRole('heading', { name: 'Ветки' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'feature/search, Ветка' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'feature/search, Слита' })).toBeVisible();
+  // Статус ветки посчитал Web Worker, а не основной поток.
+  expect(page.workers().some((worker) => worker.url().includes('analysis.worker'))).toBe(true);
   await expect(page.getByRole('heading', { name: 'Выбранный коммит' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Добавить граф' })).toBeVisible();
   await expect(page.getByText('README.md')).toBeVisible();
 
-  await page.getByRole('button', { name: 'feature/search, Ветка' }).click();
+  await page.getByRole('button', { name: 'feature/search, Слита' }).click();
   await expect(page.getByRole('heading', { name: 'Поиск по ветке' })).toBeVisible();
   await expect(page.getByText('search.js')).toBeVisible();
 });

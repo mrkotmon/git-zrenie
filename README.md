@@ -75,7 +75,7 @@ Figma: https://www.figma.com/design/0cewODosFvpQXMtYZBgfpq/Untitled?node-id=0-1&
 | Состояние | Redux Toolkit 2 | предсказуемые срезы, DevTools | используется |
 | UI | MUI 9 | доступные компоненты, тёмная тема | используется |
 | Визуализация | Canvas 2D API | тысячи узлов, ручная 2.5D-проекция | графики коммитов, граф на G5 |
-| Вычисления | Web Worker | анализ 10 000+ коммитов без блокировки интерфейса | G5 |
+| Вычисления | Web Worker | статусы веток, владельцы папок, нагрузка и риски без блокировки интерфейса ([правила](docs/analysis.md)) | используется |
 | Кэш, PWA | IndexedDB (`idb`), `vite-plugin-pwa` | открытие разбора без сети | по желанию |
 | Backend/API | Node.js 24, Fastify 5 | OAuth, сессии, API истории, доступ к PostgreSQL и GitHub API | используется |
 | Данные GitHub | REST и GraphQL API через сервер, без входа — REST напрямую | лимит 5000 запросов в час вместо 60; ветки, PR, ревью, задачи | используется |
@@ -126,7 +126,7 @@ Figma: https://www.figma.com/design/0cewODosFvpQXMtYZBgfpq/Untitled?node-id=0-1&
 
 ### Данные GitHub
 
-После входа клиент читает GitHub через сервер с токеном пользователя, без входа — напрямую. Маршруты и формат снимка репозитория: [docs/api-github.md](docs/api-github.md).
+После входа клиент читает GitHub через сервер с токеном пользователя, без входа — напрямую. Маршруты и формат снимка репозитория: [docs/api-github.md](docs/api-github.md), правила расчётов и подключение экранов: [docs/analysis.md](docs/analysis.md).
 
 ### API истории
 
