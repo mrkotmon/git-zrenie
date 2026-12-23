@@ -10,17 +10,14 @@ export function loadConfig(env = process.env) {
     // Если DATABASE_URL не задан, используем встроенный PostgreSQL (PGlite) в папке .data.
     databaseUrl: env.DATABASE_URL ?? '',
     dataDir: env.PGLITE_DIR ?? '.data/pglite',
-    production: env.NODE_ENV === 'production',
+    // Secure-cookie браузер отдаёт только по https. Для make run (http://localhost) отключаем.
+    secureCookies: env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : env.NODE_ENV === 'production',
+    // Папка собранного клиента. Пусто — сайт отдаёт Vite, сервер отвечает только на /api.
+    staticDir: env.STATIC_DIR ?? '',
   };
 }
 
-export function missingSettings(config) {
-  const required = {
-    GITHUB_CLIENT_ID: config.githubClientId,
-    GITHUB_CLIENT_SECRET: config.githubClientSecret,
-    SESSION_SECRET: config.sessionSecret,
-  };
-  return Object.entries(required)
-    .filter(([, value]) => !value)
-    .map(([name]) => name);
+/** Без ключей OAuth App сайт работает, но вход через GitHub недоступен. */
+export function isLoginConfigured(config) {
+  return Boolean(config.githubClientId && config.githubClientSecret);
 }

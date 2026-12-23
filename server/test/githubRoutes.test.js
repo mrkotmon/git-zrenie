@@ -4,7 +4,7 @@ import { createDb, migrate } from '../src/db.js';
 import { GithubApiError } from '../src/githubApi.js';
 import { fakeGithubApi } from './fakeGithub.js';
 
-const config = { sessionSecret: 'test-secret-test-secret-test-secret', production: false };
+const config = { sessionSecret: 'test-secret-test-secret-test-secret', secureCookies: false };
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const SHA = 'a'.repeat(40);
 

@@ -3,7 +3,7 @@ import { buildApp } from '../src/app.js';
 import { createDb, migrate } from '../src/db.js';
 import { GithubRepositoryError } from '../src/github.js';
 
-const config = { sessionSecret: 'test-secret-test-secret-test-secret', production: false };
+const config = { sessionSecret: 'test-secret-test-secret-test-secret', secureCookies: false };
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
 let db;

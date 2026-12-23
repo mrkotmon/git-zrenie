@@ -22,6 +22,19 @@ const PERMISSIONS = [
   },
 ];
 
+// С этими ошибками на страницу возвращает адресная строка: первую ставит наш сервер, вторую — GitHub.
+const REDIRECT_ERRORS = {
+  not_configured:
+    'Вход через GitHub не настроен: администратор не указал ключи OAuth App. Публичные репозитории доступны без входа.',
+  access_denied: 'Вы отменили вход на GitHub.',
+};
+
+function redirectError(params) {
+  const error = params.get('error');
+  if (!error) return null;
+  return REDIRECT_ERRORS[error] ?? 'GitHub не подтвердил вход. Попробуйте ещё раз.';
+}
+
 function CheckIcon() {
   return (
     <span className="login__check" aria-hidden="true">
@@ -46,7 +59,7 @@ export default function Login() {
   const { loading, isAuthenticated, initialized } = useSelector((state) => state.auth);
   const code = searchParams.get('code');
   const state = searchParams.get('state');
-  const [authError, setAuthError] = useState(null);
+  const [authError, setAuthError] = useState(() => redirectError(searchParams));
   // Код GitHub одноразовый: в StrictMode эффект запускается дважды, второй обмен не нужен.
   const exchangedCode = useRef(null);
 

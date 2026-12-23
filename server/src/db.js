@@ -11,7 +11,11 @@ const MIGRATIONS_DIR = new URL('../../database/migrations/', import.meta.url);
 export async function createDb({ databaseUrl, dataDir } = {}) {
   if (databaseUrl) {
     const { default: pg } = await import('pg');
+    // BIGINT драйвер отдаёт строкой, а PGlite — числом. Наши id далеки от предела точности.
+    pg.types.setTypeParser(pg.types.builtins.INT8, Number);
     const pool = new pg.Pool({ connectionString: databaseUrl });
+    // Без обработчика перезапуск базы завершил бы и сервер. Пул сам откроет новое соединение.
+    pool.on('error', (error) => console.error('Соединение с базой прервано:', error.message));
     return {
       query: (sql, params) => pool.query(sql, params),
       exec: (sql) => pool.query(sql),

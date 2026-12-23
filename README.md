@@ -83,7 +83,7 @@ Figma: https://www.figma.com/design/0cewODosFvpQXMtYZBgfpq/Untitled?node-id=0-1&
 | Тесты | Vitest, Testing Library, Playwright, MSW | unit, компоненты, e2e, моки | используется |
 | Качество | ESLint 10, Prettier | линтеры по требованию методички | используется |
 | Мониторинг | Sentry, Яндекс Метрика | ошибки и аналитика | используется |
-| Инфраструктура | Docker Compose, GitHub Actions, GitHub Pages | `make run`, CI, деплой | CI и деплой |
+| Инфраструктура | Docker Compose, GitHub Actions, GitHub Pages | `make run`, CI, деплой | используется |
 
 ## База данных
 
@@ -147,7 +147,28 @@ Figma: https://www.figma.com/design/0cewODosFvpQXMtYZBgfpq/Untitled?node-id=0-1&
 
 ## Запуск
 
-Нужен Node.js 24.
+### Всё одной командой
+
+Нужен только Docker (на macOS и Windows — Docker Desktop). На Mac с Apple Silicon ничего дополнительно настраивать не нужно: оба базовых образа есть для arm64.
+
+```bash
+make run
+```
+
+Команда создаст `.env`, соберёт сайт и сервер, поднимет PostgreSQL и подождёт, пока всё ответит. Сайт откроется на <http://localhost:5173>.
+
+Чтобы работал вход через GitHub, впишите в `.env` ключи `GITHUB_CLIENT_ID` и `GITHUB_CLIENT_SECRET` ([как получить](#сайт-и-сервер-со-входом-через-github)) и повторите `make run`. Если ключи уже есть в `server/.env`, они перенесутся сами. Без ключей работает всё, кроме входа и истории.
+
+| Команда | Что делает |
+| --- | --- |
+| `make run` | собрать и запустить; после изменения кода или `.env` — запустить ещё раз |
+| `make stop` | остановить, история разборов сохранится |
+| `make logs` | журнал сервера и базы |
+| `make clean` | остановить и удалить базу |
+
+Порт 5173 занят (например, запущен `npm run dev`) — остановите его или поменяйте `APP_PORT` в `.env` и адреса в OAuth App. В Windows без `make`: `sh scripts/make-env.sh` в Git Bash, затем `docker compose up --build --wait -d`.
+
+Для разработки удобнее запускать без Docker, нужен Node.js 24.
 
 ### Только сайт
 
@@ -199,19 +220,17 @@ npm run format:check
 npm run test:coverage
 ```
 
-### Через Docker
-
-`make run` с PostgreSQL в Docker Compose в работе (задача P3.7).
-
 ## Структура репозитория
 
 ```
 ├── client/            # фронтенд: React, Vite, тесты
 ├── server/            # сервер: Fastify, вход через GitHub, сессии
 ├── database/          # SQL-схема PostgreSQL
+├── scripts/           # создание .env для make run
 ├── docs/              # документация, схемы, макеты
 │   └── img/           # скриншоты макетов и схем
 ├── .github/workflows/ # CI и автодеплой
+├── Dockerfile, compose.yaml, Makefile # запуск одной командой
 └── README.md
 ```
 

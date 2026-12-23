@@ -1,13 +1,16 @@
 import { buildApp } from './app.js';
-import { loadConfig, missingSettings } from './config.js';
+import { isLoginConfigured, loadConfig } from './config.js';
 import { createDb, migrate } from './db.js';
 import { createGithubClient } from './github.js';
 
 const config = loadConfig();
-const missing = missingSettings(config);
-if (missing.length > 0) {
-  console.error(`Не заданы ${missing.join(', ')}. Скопируйте server/.env.example в server/.env.`);
+if (!config.sessionSecret) {
+  console.error('Не задан SESSION_SECRET. Скопируйте server/.env.example в server/.env.');
   process.exit(1);
+}
+const loginEnabled = isLoginConfigured(config);
+if (!loginEnabled) {
+  console.warn('Не заданы GITHUB_CLIENT_ID и GITHUB_CLIENT_SECRET: вход через GitHub отключён.');
 }
 
 const db = await createDb(config);
@@ -19,7 +22,7 @@ const github = createGithubClient({
   redirectUri: config.oauthRedirectUri,
 });
 
-const app = buildApp({ db, github, config, logger: true });
+const app = buildApp({ db, github, config: { ...config, loginEnabled }, logger: true });
 
 async function shutdown() {
   await app.close();
