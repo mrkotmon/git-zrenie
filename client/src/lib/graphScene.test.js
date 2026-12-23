@@ -177,4 +177,88 @@ describe('drawGraphScene', () => {
 
     expect(() => drawGraphScene(ctx, scene, { branches })).not.toThrow();
   });
+
+  describe('линии веток', () => {
+    const history = [
+      { sha: 'm1', branch: 'main', date: '2026-10-01T10:00:00Z', added: 5, parents: [] },
+      { sha: 'f1', branch: 'feature', date: '2026-10-01T11:00:00Z', added: 5, parents: ['m1'] },
+      { sha: 'f2', branch: 'feature', date: '2026-10-01T12:00:00Z', added: 5, parents: ['f1'] },
+      { sha: 'm2', branch: 'main', date: '2026-10-02T10:00:00Z', added: 5, parents: ['m1', 'f2'] },
+    ];
+    const draw = (commits, kind, camera = { yaw: 0, pitch: 60 }) => {
+      const ctx = { ...fakeContext(), setLineDash: vi.fn() };
+      const scene = buildGraphScene(commits, { width: 900, height: 600, ...camera });
+      drawGraphScene(ctx, scene, {
+        branches: [
+          { name: 'main', kind: 'main', color: 'var(--g-text)' },
+          { name: 'feature', kind, color: '#41c987' },
+        ],
+        colors: { text: '#123456' },
+      });
+      return { ctx, scene, labels: ctx.fillText.mock.calls.map(([text]) => text) };
+    };
+
+    it('рисует и отход, и возврат в основную ветку', () => {
+      const { ctx } = draw(history, 'merged');
+      // Отход, участок между коммитами и возврат: по верху ленты и обратно по плоскости.
+      const { ctx: single } = draw(
+        history.map((commit) => ({ ...commit, parents: commit.parents.slice(0, 1) })),
+        'merged',
+      );
+      expect(ctx.bezierCurveTo.mock.calls.length).toBeGreaterThan(
+        single.bezierCurveTo.mock.calls.length,
+      );
+      expect(ctx.setLineDash).not.toHaveBeenCalledWith([5, 5]);
+    });
+
+    it('заброшенную ветку рисует пунктиром без возврата', () => {
+      const { ctx } = draw(
+        history.map((commit) => ({ ...commit, parents: commit.parents.slice(0, 1) })),
+        'stale',
+      );
+      expect(ctx.setLineDash).toHaveBeenCalledWith([5, 5]);
+    });
+
+    it('не закрывает подписью коммиты, если рядом есть свободное место', () => {
+      const { ctx, scene } = draw(history, 'merged');
+      const [, x, y] = ctx.fillText.mock.calls.find(([text]) => text === 'feature');
+      const width = 'feature'.length * 6;
+      const hit = scene.nodes.filter(
+        (node) => Math.abs(node.y - y) < 9 && node.x > x && node.x < x + width,
+      );
+      expect(hit).toEqual([]);
+    });
+
+    it('подписывает каждый день один раз', () => {
+      const { scene, labels } = draw(history, 'merged');
+      expect(scene.dates).toHaveLength(2);
+      expect(labels).toEqual(expect.arrayContaining(['1 окт', '2 окт']));
+    });
+
+    it('при взгляде сверху прячет шкалу строк', () => {
+      expect(draw(history, 'merged').labels).toContain('Строк в коммите');
+      expect(draw(history, 'merged', { yaw: 0, pitch: 90 }).labels).not.toContain(
+        'Строк в коммите',
+      );
+    });
+
+    it('не накладывает подписи веток друг на друга', () => {
+      const many = Array.from({ length: 40 }, (_, index) => ({
+        sha: `s${index}`,
+        branch: `feature/${index}`,
+        date: '2026-10-01T10:00:00Z',
+        added: 1,
+      }));
+      const { ctx, labels } = draw([history[0], ...many], 'active', { yaw: 0, pitch: 2 });
+      expect(labels).toContain('main');
+      expect(labels.length).toBeLessThan(many.length);
+
+      const rows = ctx.fillText.mock.calls
+        .filter(([text]) => text.startsWith('feature/'))
+        .map(([, , y]) => Math.round(y));
+      const sameRow = rows.filter((y, index) => rows.some((o, k) => k > index && o === y));
+      // В одной строке экрана помещаются не больше двух имён: слева и справа от коммита.
+      expect(sameRow.length).toBeLessThanOrEqual(rows.length / 2);
+    });
+  });
 });

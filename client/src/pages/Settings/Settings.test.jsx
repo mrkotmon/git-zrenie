@@ -125,11 +125,15 @@ describe('Настройки', () => {
       'aria-pressed',
       'true',
     );
-    fireEvent.click(appearance.getByLabelText('Подсказка «Как читать»'));
+    // Подсказка видна сразу: без неё граф трудно прочитать.
     expect(screen.getByRole('heading', { name: 'Как читать' })).toBeInTheDocument();
     fireEvent.click(appearance.getByRole('switch', { name: 'Подсказка «Как читать»' }));
     expect(screen.queryByRole('heading', { name: 'Как читать' })).not.toBeInTheDocument();
+    fireEvent.click(appearance.getByLabelText('Подсказка «Как читать»'));
+    expect(screen.getByRole('heading', { name: 'Как читать' })).toBeInTheDocument();
     fireEvent.click(appearance.getByRole('button', { name: 'Синий' }));
     expect(store.getState().settings.values.accent_color).toBe('blue');
+    const stage = container.querySelector('.graph-stage');
+    expect(stage.style.getPropertyValue('--g-accent')).toBe('#4978f5');
   });
 });

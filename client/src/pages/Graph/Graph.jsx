@@ -199,7 +199,6 @@ export default function Graph({
         <main className="graph-main">
           <GraphToolbar
             theme={theme}
-            accent={accent}
             onThemeChange={(next) => update({ graph_theme: next })}
             nodeStyle={nodeStyle}
             onNodeStyleChange={(next) => update({ node_style: next })}
@@ -213,6 +212,7 @@ export default function Graph({
           />
 
           <GraphStage
+            accent={accent}
             commits={commits}
             branches={branches}
             selectedCommit={selectedCommit}

@@ -19,8 +19,8 @@ describe('engine', () => {
   it('помнит два последних репозитория', () => {
     const run = createEngine();
     for (const key of ['a', 'b', 'c']) run('load', { key, snapshot: data });
-    expect(() => run('branches', { key: 'a', now: NOW })).toThrow('не загружены');
-    expect(run('branches', { key: 'b', now: NOW })).toHaveLength(1);
+    expect(() => run('graph', { key: 'a', now: NOW })).toThrow('не загружены');
+    expect(run('graph', { key: 'b', now: NOW }).branches).toHaveLength(1);
     expect(() => run('toString', {})).toThrow('Неизвестная команда');
   });
 });
@@ -47,8 +47,8 @@ describe('runAnalysis', () => {
   });
 
   it('сопоставляет ответы воркера с запросами в любом порядке', async () => {
-    const first = runAnalysis('branches', { key: 'a' });
-    const second = runAnalysis('branches', { key: 'b' });
+    const first = runAnalysis('graph', { key: 'a' });
+    const second = runAnalysis('graph', { key: 'b' });
     const [worker] = workers;
     expect(workers).toHaveLength(1);
     worker.onmessage({ data: { id: 1, result: 'b' } });
@@ -58,19 +58,20 @@ describe('runAnalysis', () => {
   });
 
   it('после сбоя завершает ожидание и запускает новый воркер', async () => {
-    const lost = runAnalysis('branches', { key: 'a' });
+    const lost = runAnalysis('graph', { key: 'a' });
     workers[0].onerror();
     await expect(lost).rejects.toThrow('Расчёт прервался');
     expect(workers[0].terminate).toHaveBeenCalled();
-    runAnalysis('branches', { key: 'a' });
+    runAnalysis('graph', { key: 'a' });
     expect(workers).toHaveLength(2);
   });
 
   it('без поддержки Worker считает в основном потоке', async () => {
     vi.stubGlobal('Worker', undefined);
     await runAnalysis('load', { key: 'a', snapshot: data });
-    await expect(runAnalysis('branches', { key: 'a', now: NOW })).resolves.toHaveLength(1);
-    await expect(runAnalysis('branches', { key: 'z', now: NOW })).rejects.toThrow('не загружены');
+    const { branches, commits } = await runAnalysis('graph', { key: 'a', now: NOW });
+    expect([branches.length, commits.length]).toEqual([1, 1]);
+    await expect(runAnalysis('graph', { key: 'z', now: NOW })).rejects.toThrow('не загружены');
   });
 });
 

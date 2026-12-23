@@ -1,4 +1,5 @@
 import { classifyBranches } from './branches.js';
+import { buildGraph } from './graph.js';
 import { analyzeSprint } from './lead.js';
 import { analyzeModules } from './modules.js';
 import { analyzeOnboarding } from './onboarding.js';
@@ -37,8 +38,10 @@ export function createEngine() {
       entry.modules = null;
       return Object.keys(entry.files).length;
     },
-    branches({ key, now }) {
-      return classifyBranches(repository(key).snapshot, { now });
+    graph({ key, now }) {
+      const { snapshot } = repository(key);
+      const branches = classifyBranches(snapshot, { now });
+      return { branches, commits: buildGraph(snapshot, branches) };
     },
     onboarding({ key, now }) {
       const entry = repository(key);

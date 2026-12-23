@@ -3,6 +3,10 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Link, useParams } from 'react-router-dom';
 import { Button, CircularProgress } from '@mui/material';
 import AppHeader from '../../components/AppHeader.jsx';
+import { buildGraph } from '../../analysis/graph.js';
+import { assembleSnapshot } from '../../api/snapshot.js';
+import { isGithubViaServer } from '../../api/githubTransport.js';
+import { compareBranches, withColors } from '../../lib/branchColors.js';
 import { authorName, commitDate, firstLine } from '../../lib/commitStats.js';
 import { rememberRepo } from '../../lib/recentRepos.js';
 import { REPO_ERROR_FALLBACK, REPO_ERROR_TEXT } from '../../lib/repoErrors.js';
@@ -16,22 +20,10 @@ import {
   loadRepoMeta,
   selectSelectedCommit,
 } from '../../store/repoSlice.js';
-import { loadBranchStatuses } from '../../store/analysisSlice.js';
+import { loadGraph } from '../../store/analysisSlice.js';
 import { registerRun } from '../../store/runsSlice.js';
 import Graph from './Graph.jsx';
 import '../Repo/Repo.css';
-
-const BRANCH_COLORS = [
-  '#dfe4ec',
-  '#ff5f57',
-  '#e89a3c',
-  '#d8c44a',
-  '#3f8fe8',
-  '#41c987',
-  '#a06af5',
-  '#7f8794',
-  '#ef7db4',
-];
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU', {
   day: 'numeric',
@@ -49,7 +41,7 @@ export default function RepoGraph() {
   const { owner, name } = useParams();
   const dispatch = useDispatch();
   const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
-  const branchStatuses = useSelector((state) => state.analysis.branches);
+  const analysis = useSelector((state) => state.analysis.branches);
   const {
     status,
     commits,
@@ -114,20 +106,27 @@ export default function RepoGraph() {
     return ordered;
   }, [commits, branches, defaultBranch]);
 
+  // Сервер отдаёт граф одним снимком, вместе с размером каждого коммита. Без него (или если
+  // снимок не загрузился) размеры и даты веток читаем отдельными запросами.
+  const analysed = analysis.key === `${owner}/${name}`.toLowerCase() ? analysis : null;
+  const needsExtras = !isGithubViaServer() || analysed?.status === 'failed';
+
   useEffect(() => {
-    if (!ready || metaStatus === 'loading' || metaStatus === 'idle' || graphShas.length === 0) {
-      return undefined;
-    }
+    if (!ready || !needsExtras || graphShas.length === 0) return undefined;
+    if (metaStatus === 'loading' || metaStatus === 'idle') return undefined;
     const request = dispatch(loadGraphExtras({ owner, name, shas: graphShas }));
     return () => request.abort();
-  }, [dispatch, owner, name, ready, metaStatus, graphShas]);
+  }, [dispatch, owner, name, ready, needsExtras, metaStatus, graphShas]);
 
-  // Статусы веток считает Web Worker. Ждём статистику коммитов: в ней даты последних коммитов.
+  // Статусы и линии веток считает Web Worker. Без сервера ему нужны даты последних коммитов.
+  const canAnalyse =
+    ready && metaStatus === 'succeeded' && (isGithubViaServer() || extrasStatus === 'succeeded');
+
   useEffect(() => {
-    if (!ready || metaStatus !== 'succeeded' || extrasStatus !== 'succeeded') return undefined;
-    const request = dispatch(loadBranchStatuses({ owner, name }));
+    if (!canAnalyse) return undefined;
+    const request = dispatch(loadGraph({ owner, name }));
     return () => request.abort();
-  }, [dispatch, owner, name, ready, metaStatus, extrasStatus]);
+  }, [dispatch, owner, name, canAnalyse]);
 
   useEffect(() => {
     if (!ready || !activeSha) return undefined;
@@ -136,23 +135,23 @@ export default function RepoGraph() {
   }, [dispatch, owner, name, ready, activeSha]);
 
   const graphBranches = useMemo(() => {
-    const ordered = [...branches].sort((a, b) => {
-      if (a.name === defaultBranch) return -1;
-      if (b.name === defaultBranch) return 1;
-      return a.name.localeCompare(b.name);
-    });
-
-    const statuses =
-      branchStatuses.key === `${owner}/${name}`.toLowerCase() ? branchStatuses.items : {};
-    return ordered.map((branch, index) => ({
-      name: branch.name,
-      sha: branch.sha ?? null,
-      color: BRANCH_COLORS[index % BRANCH_COLORS.length],
-      status:
-        statuses[branch.name]?.status ?? (branch.name === defaultBranch ? 'Основная' : 'Ветка'),
-      tone: statuses[branch.name]?.tone ?? (branch.name === defaultBranch ? 'neutral' : 'info'),
-    }));
-  }, [branches, defaultBranch, branchStatuses, owner, name]);
+    const known = branches
+      .map((branch) => {
+        const isDefault = branch.name === defaultBranch;
+        const info = analysed?.items[branch.name];
+        const kind = info?.kind ?? (isDefault ? 'main' : 'unknown');
+        return {
+          name: branch.name,
+          sha: branch.sha ?? null,
+          kind,
+          status: info?.status ?? (isDefault ? 'Основная' : 'Ветка'),
+          tone: info?.tone ?? (isDefault ? 'neutral' : 'info'),
+          lastCommitAt: info?.lastCommitAt ?? null,
+        };
+      })
+      .sort(compareBranches);
+    return withColors(known);
+  }, [branches, defaultBranch, analysed]);
 
   const repository = useMemo(
     () => ({
@@ -164,6 +163,33 @@ export default function RepoGraph() {
     }),
     [owner, name, branches.length, commits],
   );
+
+  const graphCommits = useMemo(() => {
+    let list = analysed?.commits ?? [];
+    if (list.length === 0) {
+      // Пока расчёта нет, показываем то, что уже загрузилось: основную ветку и концы остальных.
+      const heads = Object.fromEntries(
+        branches.filter(({ sha }) => graphDetails[sha]).map(({ sha }) => [sha, graphDetails[sha]]),
+      );
+      const known = {
+        owner,
+        name,
+        defaultBranch: defaultBranch ?? 'main',
+        branches: defaultBranch ? branches : [{ name: 'main', sha: commits[0]?.sha }],
+        commits,
+        heads,
+      };
+      list = commits.length > 0 ? buildGraph(assembleSnapshot(known), []) : [];
+    }
+    // Открытое API не сообщает размер коммита в общем списке, он приходит с деталями.
+    return list.map((item) => {
+      const extra =
+        details.sha === item.sha && details.status === 'succeeded'
+          ? details
+          : graphDetails[item.sha];
+      return extra ? { ...item, added: extra.additions, removed: extra.deletions } : item;
+    });
+  }, [analysed, commits, branches, defaultBranch, details, graphDetails, owner, name]);
 
   const source = useMemo(() => {
     if (selected) {
@@ -200,6 +226,18 @@ export default function RepoGraph() {
       };
     }
 
+    // Коммиты веток из снимка сервера: детали ещё грузятся, но заголовок и автор уже известны.
+    const drawn = selectedSha && graphCommits.find((item) => item.sha === selectedSha);
+    if (drawn) {
+      return {
+        sha: drawn.sha,
+        fullSha: drawn.sha,
+        message: drawn.message,
+        author: drawn.author,
+        date: parsedDate(drawn.date),
+      };
+    }
+
     if (!selectedSha && commits[0]) {
       const first = commits[0];
       return {
@@ -213,7 +251,7 @@ export default function RepoGraph() {
     }
 
     return null;
-  }, [selected, selectedSha, details, commits, graphDetails]);
+  }, [selected, selectedSha, details, commits, graphDetails, graphCommits]);
 
   const commit = useMemo(() => {
     if (selectionCleared) return null;
@@ -274,63 +312,6 @@ export default function RepoGraph() {
     dispatch(loadCommits({ owner, name }));
     dispatch(loadRepoMeta({ owner, name }));
   };
-
-  const graphCommits = useMemo(() => {
-    const branchName = defaultBranch ?? 'main';
-    const mainNodes = commits.map((item) => {
-      const extra = graphDetails[item.sha];
-      const hasDetails = details.sha === item.sha && details.status === 'succeeded';
-      const date = commitDate(item);
-      const validDate = !Number.isNaN(date.getTime()) && date.getTime() > 0;
-      return {
-        sha: item.sha,
-        branch: branchName,
-        date: validDate ? date.toISOString() : new Date(0).toISOString(),
-        added: extra?.additions ?? (hasDetails ? details.additions : 0),
-        removed: extra?.deletions ?? (hasDetails ? details.deletions : 0),
-        parents: Array.isArray(item.parents)
-          ? item.parents.map((parent) => parent.sha).filter(Boolean)
-          : [],
-      };
-    });
-
-    const nodeShas = new Set(mainNodes.map((node) => node.sha));
-    const branchNodes = [];
-    for (const branch of branches) {
-      if (branch.name === defaultBranch || !branch.sha || nodeShas.has(branch.sha)) continue;
-      const info = graphDetails[branch.sha];
-      if (!info || !info.date) continue;
-      const branchDate = new Date(info.date);
-      if (Number.isNaN(branchDate.getTime())) continue;
-
-      let parents = (info.parents ?? []).filter((sha) => nodeShas.has(sha));
-      if (parents.length === 0) {
-        let fork = null;
-        for (const node of mainNodes) {
-          if (
-            Date.parse(node.date) <= branchDate.getTime() &&
-            (!fork || Date.parse(node.date) > Date.parse(fork.date))
-          ) {
-            fork = node;
-          }
-        }
-        if (fork) parents = [fork.sha];
-      }
-
-      const node = {
-        sha: branch.sha,
-        branch: branch.name,
-        date: branchDate.toISOString(),
-        added: info.additions ?? 0,
-        removed: info.deletions ?? 0,
-        parents,
-      };
-      branchNodes.push(node);
-      nodeShas.add(node.sha);
-    }
-
-    return [...mainNodes, ...branchNodes];
-  }, [commits, branches, defaultBranch, details, graphDetails]);
 
   const selectBranch = (branch) => {
     dispatch(branchSelected(branch.name));

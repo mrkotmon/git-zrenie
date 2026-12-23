@@ -23,7 +23,8 @@ export const SETTINGS_DEFAULTS = {
   node_style: 'spheres',
   graph_view: 'iso',
   graph_shadows: true,
-  show_graph_legend: false,
+  // Без подсказки граф трудно прочитать, а гость включить её в настройках не может.
+  show_graph_legend: true,
 };
 
 async function settingsRequest(method, body) {
