@@ -6,6 +6,7 @@ export default function BranchesPanel({
   hiddenBranches,
   onSelectBranch,
   onToggleBranch,
+  showLegend = false,
   branches = BRANCHES,
 }) {
   return (
@@ -67,14 +68,16 @@ export default function BranchesPanel({
         })}
       </ul>
 
-      <section className="branches__help" aria-labelledby="branches-help-title">
-        <h3 id="branches-help-title">Как читать</h3>
-        <p>X — время, Z — ветки, высота над плоскостью — объём изменений в коммите.</p>
-        <p>
-          Двойное кольцо — merge. Пунктирная дорожка — заброшенная ветка. Тень показывает место
-          коммита на дорожке.
-        </p>
-      </section>
+      {showLegend && (
+        <section className="branches__help" aria-labelledby="branches-help-title">
+          <h3 id="branches-help-title">Как читать</h3>
+          <p>X — время, Z — ветки, высота над плоскостью — объём изменений в коммите.</p>
+          <p>
+            Двойное кольцо — merge. Пунктирная дорожка — заброшенная ветка. Тень показывает место
+            коммита на дорожке.
+          </p>
+        </section>
+      )}
     </aside>
   );
 }

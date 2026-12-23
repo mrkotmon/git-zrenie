@@ -15,7 +15,7 @@ import {
   SPRINTS,
   VIEWS,
 } from './graphData.js';
-import { themeChanged } from '../../store/uiSlice.js';
+import { updateSettings } from '../../store/settingsSlice.js';
 import './Graph.css';
 
 const DEFAULT_CAMERA = { view: 'iso', yaw: 324, pitch: 36, zoom: 100 };
@@ -33,9 +33,26 @@ export default function Graph({
 }) {
   const dispatch = useDispatch();
   const theme = useSelector((state) => state.ui.theme);
-  const [nodeStyle, setNodeStyle] = useState('spheres');
-  const [shadows, setShadows] = useState(true);
-  const [camera, setCamera] = useState(() => ({ ...DEFAULT_CAMERA }));
+  const {
+    node_style: nodeStyle,
+    graph_shadows: shadows,
+    graph_view: view,
+    accent_color: accent,
+    show_graph_legend: showLegend,
+  } = useSelector((state) => state.settings.values);
+  const [cameraOverride, setCameraOverride] = useState(null);
+  const preset = VIEWS.find((option) => option.id === view) ?? VIEWS[0];
+  const camera = cameraOverride ?? {
+    ...DEFAULT_CAMERA,
+    view: preset.id,
+    yaw: preset.yaw,
+    pitch: preset.pitch,
+  };
+  const setCamera = (change) =>
+    setCameraOverride((current) =>
+      typeof change === 'function' ? change(current ?? camera) : change,
+    );
+  const update = (patch) => dispatch(updateSettings(patch));
   const preferredBranch =
     branches.find((item) => item.name === 'feature/search')?.name ?? branches[0]?.name ?? null;
   const [selectedBranch, setSelectedBranch] = useState(preferredBranch);
@@ -50,13 +67,8 @@ export default function Graph({
   const [expanded, setExpanded] = useState(false);
 
   const changeView = (viewId) => {
-    const preset = VIEWS.find((option) => option.id === viewId);
-    setCamera((current) => ({
-      ...current,
-      view: viewId,
-      yaw: preset.yaw,
-      pitch: preset.pitch,
-    }));
+    update({ graph_view: viewId });
+    setCameraOverride(null);
   };
 
   const changeZoom = (delta) => {
@@ -177,6 +189,7 @@ export default function Graph({
       <div className="graph-layout">
         <BranchesPanel
           branches={branches}
+          showLegend={showLegend}
           selectedBranch={activeBranch}
           hiddenBranches={hiddenBranches}
           onSelectBranch={selectBranch}
@@ -186,11 +199,12 @@ export default function Graph({
         <main className="graph-main">
           <GraphToolbar
             theme={theme}
-            onThemeChange={(next) => dispatch(themeChanged(next))}
+            accent={accent}
+            onThemeChange={(next) => update({ graph_theme: next })}
             nodeStyle={nodeStyle}
-            onNodeStyleChange={setNodeStyle}
+            onNodeStyleChange={(next) => update({ node_style: next })}
             shadows={shadows}
-            onShadowsChange={() => setShadows((value) => !value)}
+            onShadowsChange={() => update({ graph_shadows: !shadows })}
             view={camera.view}
             onViewChange={changeView}
             yaw={camera.yaw}

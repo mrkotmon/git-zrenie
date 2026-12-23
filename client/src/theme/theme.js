@@ -87,9 +87,52 @@ export const PALETTES = {
 
 export const THEME_IDS = Object.keys(PALETTES);
 
+export const ACCENTS = {
+  red: '#d0302a',
+  blue: '#4978f5',
+  turquoise: '#1bb99c',
+  pink: '#eb65a7',
+  yellow: '#d5ad25',
+};
+
+export function appPalette(themeName = DEFAULT_THEME, accentName) {
+  const base = PALETTES[themeName] ?? PALETTES[DEFAULT_THEME];
+  const accent = ACCENTS[accentName];
+  if (!accent) return base;
+  return {
+    ...base,
+    accent,
+    accentHover: `color-mix(in srgb, ${accent}, black 15%)`,
+    accentSoft: `color-mix(in srgb, ${accent} 14%, transparent)`,
+  };
+}
+
+export function sceneVariables(themeName, accentName) {
+  const p = appPalette(themeName, accentName);
+  return {
+    '--g-stage': p.stage,
+    '--g-grid': p.grid,
+    '--g-text': p.text,
+    '--g-text-2': p.textSecondary,
+    '--g-text-3': p.textMuted,
+    '--g-surface': p.surface,
+    '--g-surface-2': p.surfaceRaised,
+    '--g-surface-3': p.surface3,
+    '--g-border': p.border,
+    '--g-border-strong': p.borderStrong,
+    '--g-accent': p.accent,
+    '--g-accent-hover': p.accentHover,
+    '--g-accent-soft': p.accentSoft,
+    '--g-success': p.success,
+    '--g-warning': p.warning,
+    '--g-danger': p.danger,
+    '--g-info': p.info,
+  };
+}
+
 export const tokens = PALETTES[DEFAULT_THEME];
 
-function cssVariables(palette) {
+export function cssVariables(palette) {
   return {
     '--gz-bg': palette.bg,
     '--gz-surface': palette.surface,
@@ -120,8 +163,8 @@ function cssVariables(palette) {
   };
 }
 
-export function createAppTheme(themeName = DEFAULT_THEME) {
-  const palette = PALETTES[themeName] ?? PALETTES[DEFAULT_THEME];
+export function createAppTheme(themeName = DEFAULT_THEME, accentName) {
+  const palette = appPalette(themeName, accentName);
 
   return createTheme({
     palette: {

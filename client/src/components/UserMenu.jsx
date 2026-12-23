@@ -12,6 +12,7 @@ export default function UserMenu({ className = '' }) {
   const navigate = useNavigate();
 
   const { user, isAuthenticated } = useSelector((state) => state.auth);
+  const avatar = useSelector((state) => state.settings.values.custom_avatar_url);
   const [anchor, setAnchor] = useState(null);
 
   if (!isAuthenticated || !user) {
@@ -51,8 +52,14 @@ export default function UserMenu({ className = '' }) {
         aria-label={`Меню пользователя @${user.login}`}
         onClick={(event) => setAnchor(event.currentTarget)}
       >
-        {user.avatar_url ? (
-          <img className="user-menu__avatar" src={user.avatar_url} alt="" width="32" height="32" />
+        {avatar || user.avatar_url ? (
+          <img
+            className="user-menu__avatar"
+            src={avatar || user.avatar_url}
+            alt=""
+            width="32"
+            height="32"
+          />
         ) : (
           <span className="user-menu__avatar user-menu__avatar--empty" aria-hidden="true">
             {user.login.slice(0, 1).toUpperCase()}
@@ -73,6 +80,9 @@ export default function UserMenu({ className = '' }) {
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
+        <MenuItem component={RouterLink} to="/settings/profile" onClick={close}>
+          Настройки
+        </MenuItem>
         <MenuItem component={RouterLink} to="/runs" onClick={close}>
           Мои разборы
         </MenuItem>

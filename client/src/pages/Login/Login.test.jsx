@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -6,6 +6,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import Login from './Login.jsx';
 import { createStore } from '../../store/store.js';
 import { theme } from '../../theme/theme.js';
+import { SETTINGS_DEFAULTS } from '../../store/settingsSlice.js';
 import { exchangeGithubCode, fetchCurrentUserApi } from '../../lib/authApi.js';
 
 vi.mock('../../lib/authApi.js', async (importOriginal) => {
@@ -18,9 +19,14 @@ vi.mock('../../lib/authApi.js', async (importOriginal) => {
 });
 
 beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ...SETTINGS_DEFAULTS }) }),
+  );
   vi.mocked(exchangeGithubCode).mockReset();
   vi.mocked(fetchCurrentUserApi).mockResolvedValue(null);
 });
+afterEach(() => vi.unstubAllGlobals());
 
 const demoUser = {
   id: 1,
@@ -61,10 +67,10 @@ describe('Login page', () => {
     expect(screen.getByRole('link', { name: /Войти через GitHub/ })).toBeInTheDocument();
   });
 
-  it('вошёл: сразу переводит в «Мои разборы»', () => {
+  it('вошёл: открывает мои разборы', async () => {
     renderLogin({ preloadedState: signedIn });
 
-    expect(screen.getByTestId('path')).toHaveTextContent('/runs');
+    expect(await screen.findByTestId('path')).toHaveTextContent('/runs');
   });
 
   it('возвращает на страницу, с которой отправили на вход', () => {

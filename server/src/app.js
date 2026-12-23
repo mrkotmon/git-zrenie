@@ -5,6 +5,13 @@ import { findUserById, upsertUser } from './users.js';
 import { GithubRepositoryError } from './github.js';
 import { upsertRepository } from './repositories.js';
 import { deleteRun, listRuns, upsertRun } from './runs.js';
+<<<<<<< Updated upstream
+=======
+import { createGithubApi } from './githubApi.js';
+import { registerGithubRoutes } from './githubRoutes.js';
+import { registerSettingsRoutes } from './settingsRoutes.js';
+import { createTokenVault, readToken, saveToken } from './tokens.js';
+>>>>>>> Stashed changes
 
 const SESSION_COOKIE = 'gz_session';
 const STATE_COOKIE = 'gz_oauth_state';
@@ -174,5 +181,11 @@ export function buildApp({ db, github, config, logger = false }) {
     },
   );
 
+<<<<<<< Updated upstream
+=======
+  registerGithubRoutes(app, { db, vault, api: githubApi, currentUser });
+  registerSettingsRoutes(app, { db, currentUser });
+
+>>>>>>> Stashed changes
   return app;
 }

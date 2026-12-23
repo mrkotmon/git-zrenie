@@ -30,7 +30,7 @@ const dateTimeFormat = new Intl.DateTimeFormat('ru-RU', {
   minute: '2-digit',
 });
 
-function ProfileCard({ user, recentCount, onLogout }) {
+function ProfileCard({ user, preferences, recentCount, onLogout }) {
   if (!user) {
     return null;
   }
@@ -39,10 +39,16 @@ function ProfileCard({ user, recentCount, onLogout }) {
     <aside className="runs-side" aria-label="Профиль">
       <section className="runs-card runs-profile">
         <div className="runs-profile__head">
-          {user.avatar_url && <img className="runs-profile__avatar" src={user.avatar_url} alt="" />}
+          {(preferences.custom_avatar_url || user.avatar_url) && (
+            <img
+              className="runs-profile__avatar"
+              src={preferences.custom_avatar_url || user.avatar_url}
+              alt=""
+            />
+          )}
 
           <div>
-            <h2 className="runs-profile__name">{user.login}</h2>
+            <h2 className="runs-profile__name">{preferences.display_name || user.login}</h2>
             <p className="runs-profile__login">@{user.login}</p>
           </div>
         </div>
@@ -81,6 +87,7 @@ export default function Runs() {
   const navigate = useNavigate();
 
   const user = useSelector((state) => state.auth.user);
+  const preferences = useSelector((state) => state.settings.values);
   const {
     items,
     status,
@@ -122,7 +129,12 @@ export default function Runs() {
       <AppHeader />
 
       <main className="runs-main">
-        <ProfileCard user={user} recentCount={runs.length} onLogout={logout} />
+        <ProfileCard
+          user={user}
+          preferences={preferences}
+          recentCount={runs.length}
+          onLogout={logout}
+        />
 
         <div className="runs-content">
           <h1 className="runs-title">Мои разборы</h1>

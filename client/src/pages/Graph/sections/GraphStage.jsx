@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { githubFileUrl } from '../../../lib/githubFileUrl.js';
+import { sceneVariables } from '../../../theme/theme.js';
 import {
   ChevronDownIcon,
   ChevronUpIcon,
@@ -114,6 +115,7 @@ export default function GraphStage({
   nodeStyle = 'spheres',
   shadows = true,
   theme = 'graphite',
+  accent = 'red',
   yaw = 324,
   pitch = 36,
   panY = 0,
@@ -209,6 +211,7 @@ export default function GraphStage({
     zoom,
     panY,
     theme,
+    accent,
   ]);
 
   useEffect(() => {
@@ -263,6 +266,7 @@ export default function GraphStage({
     <section
       ref={stageRef}
       className={`graph-stage${expanded ? ' graph-stage--expanded' : ''}`}
+      style={sceneVariables(theme, accent)}
       aria-labelledby="graph-stage-title"
     >
       <h2 id="graph-stage-title" className="visually-hidden">

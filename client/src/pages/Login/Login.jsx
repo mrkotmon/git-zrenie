@@ -49,7 +49,6 @@ export default function Login() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const { loading, isAuthenticated, initialized } = useSelector((state) => state.auth);
-
   const code = searchParams.get('code');
   const state = searchParams.get('state');
   const [authError, setAuthError] = useState(null);
