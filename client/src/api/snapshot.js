@@ -308,16 +308,17 @@ export async function getCommitFiles(owner, name, shas, { signal, viaServer }) {
   const details = await readDetails(owner, name, shas, { signal, max: MAX_PUBLIC_FILES });
   return Object.fromEntries(
     Object.entries(details).map(([sha, item]) => {
-      // Без входа строки известны только для коммита целиком: делим их между файлами поровну.
-      const share = item.files.length > 0 ? 1 / item.files.length : 0;
-      return [
-        sha,
-        item.files.map((path) => ({
-          path,
-          additions: Math.round(item.additions * share),
-          deletions: Math.round(item.deletions * share),
-        })),
-      ];
+      return [sha, splitLines(item)];
     }),
   );
+}
+
+/** Без входа строки известны только для коммита целиком: делим их между файлами поровну. */
+export function splitLines({ files = [], additions = 0, deletions = 0 }) {
+  const share = files.length > 0 ? 1 / files.length : 0;
+  return files.map((path) => ({
+    path,
+    additions: Math.round(additions * share),
+    deletions: Math.round(deletions * share),
+  }));
 }

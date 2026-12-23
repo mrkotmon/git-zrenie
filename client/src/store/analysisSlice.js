@@ -3,7 +3,7 @@ import { runAnalysis } from '../analysis/client.js';
 import { commitsForFiles } from '../analysis/modules.js';
 import { time } from '../analysis/common.js';
 import { historyStart } from '../analysis/graph.js';
-import { assembleSnapshot, getCommitFiles, getSnapshot } from '../api/snapshot.js';
+import { assembleSnapshot, getCommitFiles, getSnapshot, splitLines } from '../api/snapshot.js';
 import { getRepoJson } from '../api/github.js';
 import { isGithubViaServer, sessionKnown } from '../api/githubTransport.js';
 
@@ -13,6 +13,7 @@ const FRESH_MS = 2 * 60 * 1000;
 const loaded = new Map();
 
 const keyOf = ({ owner, name }) => `${owner}/${name}`.toLowerCase();
+const publicKey = (repo) => `${keyOf(repo)}#graph`;
 const failure = (error) => ({ code: error.code ?? 'unknown', message: error.message });
 
 function covers(snapshot, since) {
@@ -89,14 +90,48 @@ export const loadGraph = createAsyncThunk(
       const heads = Object.fromEntries(
         branches.filter(({ sha }) => graphDetails[sha]).map(({ sha }) => [sha, graphDetails[sha]]),
       );
-      const key = `${keyOf({ owner, name })}#graph`;
+      const key = publicKey({ owner, name });
       await runAnalysis('load', {
         key,
         snapshot: assembleSnapshot({ owner, name, defaultBranch, branches, commits, pulls, heads }),
       });
+      // Файлы граф уже загрузил вместе с размерами коммитов: по ним узнаём, кого спросить.
+      const files = Object.fromEntries(
+        Object.entries(graphDetails)
+          .filter(([, details]) => details?.files)
+          .map(([sha, details]) => [sha, splitLines(details)]),
+      );
+      await runAnalysis('addFiles', { key, files });
       return await runAnalysis('graph', { key, now: Date.now() });
     } catch (error) {
       if (error?.name === 'AbortError') throw error;
+      return rejectWithValue(failure(error));
+    }
+  },
+);
+
+/**
+ * Детали выбранного на графе коммита → state.analysis.commit. Вызывать после loadGraph.
+ * Файлы сервер читает отдельно, поэтому задача и PR появляются раньше, чем «Кого спросить».
+ */
+export const loadCommitInsight = createAsyncThunk(
+  'analysis/loadCommitInsight',
+  async ({ owner, name, ...commit }, { dispatch, getState, requestId, rejectWithValue }) => {
+    try {
+      const describe = (key) => {
+        const { details, graphDetails } = getState().repo;
+        const paths = (details.sha === commit.sha ? details : graphDetails[commit.sha])?.files;
+        return runAnalysis('commit', { key, now: Date.now(), ...commit, paths });
+      };
+      if (!isGithubViaServer()) return await describe(publicKey({ owner, name }));
+      const entry = await ensureLoaded({ owner, name });
+      await entry.info;
+      dispatch(insightReady({ requestId, data: await describe(entry.key) }));
+      await ensureFiles(entry, { owner, name }).catch(() => {
+        entry.files = null;
+      });
+      return await describe(entry.key);
+    } catch (error) {
       return rejectWithValue(failure(error));
     }
   },
@@ -166,6 +201,7 @@ const initialState = {
     suggestedSprints: [],
     error: null,
   },
+  commit: { requestId: null, data: null },
   onboarding: emptyReport,
   sprint: emptyReport,
 };
@@ -174,6 +210,9 @@ const analysisSlice = createSlice({
   name: 'analysis',
   initialState,
   reducers: {
+    insightReady(state, { payload }) {
+      if (state.commit.requestId === payload.requestId) state.commit.data = payload.data;
+    },
     partialReady(state, { payload }) {
       const report = state[payload.command];
       // Ответ на прошлый спринт, пока пользователь уже выбрал другой, не показываем.
@@ -214,6 +253,16 @@ const analysisSlice = createSlice({
         state.branches.error = payload ?? null;
       });
 
+    builder
+      .addCase(loadCommitInsight.pending, (state, { meta }) => {
+        // Повторный запрос о том же коммите уточняет данные, поэтому прежние не прячем.
+        const data = state.commit.data?.sha === meta.arg.sha ? state.commit.data : null;
+        state.commit = { requestId: meta.requestId, data };
+      })
+      .addCase(loadCommitInsight.fulfilled, (state, { payload, meta }) => {
+        if (state.commit.requestId === meta.requestId) state.commit.data = payload;
+      });
+
     for (const [field, thunk] of [
       ['onboarding', loadOnboarding],
       ['sprint', loadSprintReport],
@@ -251,7 +300,7 @@ const analysisSlice = createSlice({
   },
 });
 
-export const { partialReady } = analysisSlice.actions;
+export const { insightReady, partialReady } = analysisSlice.actions;
 export default analysisSlice.reducer;
 
 /** Только для тестов. */

@@ -27,6 +27,7 @@ import { sprintSelected } from '../../store/sprintsSlice.js';
 import { sprintAt } from '../../lib/sprintDates.js';
 import { useSprintFilter } from './useSprintFilter.js';
 import Graph from './Graph.jsx';
+import { useCommitInsight } from './useCommitInsight.js';
 import { useRoute } from './useRoute.js';
 import RouteBar from './sections/RouteBar.jsx';
 import '../Repo/Repo.css';
@@ -270,6 +271,15 @@ export default function RepoGraph() {
     return null;
   }, [selected, selectedSha, details, commits, graphDetails, graphCommits]);
 
+  const insight = useCommitInsight({
+    owner,
+    name,
+    sha: activeSha,
+    ready: analysed?.status === 'succeeded',
+    history: analysed?.history,
+    sprints: sprintFilter.items,
+  });
+
   const commit = useMemo(() => {
     if (selectionCleared) return null;
     const branchName = selectedBranch ?? defaultBranch ?? undefined;
@@ -312,9 +322,11 @@ export default function RepoGraph() {
         `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/commit/${source.fullSha}`,
       branch: branchName,
       branchColor,
+      ...insight,
     };
   }, [
     source,
+    insight,
     selectionCleared,
     selectedSha,
     details,
