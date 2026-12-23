@@ -711,6 +711,17 @@
   color: var(--g-text);
 }
 
+.graph-stage__note {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  max-width: 420px;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  color: var(--g-text-2);
+  text-align: center;
+}
+
 /* Спринты */
 .sprints {
   flex: 0 0 auto;
@@ -761,7 +772,16 @@
   color: #fff;
 }
 
+.sprint--manage {
+  border-style: dashed;
+  background: transparent;
+}
+
 .sprint__name {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--g-text);
   font-size: 12.5px;
   font-weight: 600;

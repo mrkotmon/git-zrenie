@@ -1,0 +1,192 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import RepoGraph from './RepoGraph.jsx';
+import {
+  getCommitDetails,
+  getRepoBranches,
+  getRepoCommits,
+  getRepoMeta,
+} from '../../api/github.js';
+import { setGithubViaServer } from '../../api/githubTransport.js';
+import { periodOf } from '../../lib/sprintDates.js';
+import { resetLoadedSnapshots } from '../../store/analysisSlice.js';
+import { renderWithStore, signedInState } from '../../test/renderWithStore.jsx';
+import { branch, commit, issue, onBoard, snapshot } from '../../test/snapshotFactory.js';
+
+vi.mock('../../api/github.js', () => ({
+  getRepoCommits: vi.fn(),
+  getRepoMeta: vi.fn(),
+  getRepoBranches: vi.fn(),
+  getCommitDetails: vi.fn(),
+  getRateLimit: vi.fn(),
+  getRepoJson: vi.fn(),
+}));
+vi.mock('../../monitoring/analytics.js', () => ({ GOALS: {}, reachGoal: vi.fn() }));
+
+const JUNE = { id: 1, name: 'Спринт 1', ...periodOf('2026-06-01', '2026-06-14'), branch: null };
+const OLD = { id: 2, name: 'Спринт 0', ...periodOf('2026-01-10', '2026-01-20'), branch: null };
+
+const base = snapshot({
+  main: ['m2', 'm1'],
+  commits: [
+    commit('m2', '2026-06-20', { parents: ['m1'] }),
+    commit('m1', '2026-06-10', { parents: ['m0'] }),
+    commit('a1', '2026-06-12', { parents: ['m1'] }),
+  ],
+  branches: [branch('feature/search', '2026-06-12', ['a1'])],
+});
+
+let sprints;
+let data;
+let fetchMock;
+
+/** Сервер: снимок репозитория и спринты. */
+function answer(url, { method = 'GET', body } = {}) {
+  if (url.includes('/snapshot')) return data(url);
+  if (method === 'DELETE') {
+    sprints = sprints.filter(({ id }) => !url.endsWith(`/${id}`));
+    return undefined;
+  }
+  if (method === 'POST' && url.endsWith('/sprints')) {
+    const added = JSON.parse(body).sprints.map((item, i) => ({ ...item, id: 50 + i }));
+    sprints = [...sprints, ...added];
+  }
+  if (method === 'PUT') {
+    sprints = sprints.map((item) =>
+      url.endsWith(`/${item.id}`) ? { ...JSON.parse(body), id: item.id } : item,
+    );
+  }
+  return { sprints };
+}
+
+function open() {
+  return renderWithStore(<RepoGraph />, {
+    path: '/repo/:owner/:name/graph',
+    url: '/repo/acme/app/graph',
+    preloadedState: signedInState,
+  });
+}
+
+const bar = () => screen.findByRole('region', { name: 'Фильтр по спринтам' });
+const card = async (name) => within(await bar()).findByRole('button', { name });
+
+describe('спринты на графе репозитория', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: Date.parse('2026-06-24T12:00:00Z'), toFake: ['Date'] });
+    resetLoadedSnapshots();
+    setGithubViaServer(true);
+    sprints = [JUNE];
+    data = () => base;
+    fetchMock = vi.fn(async (url, options) => {
+      const result = answer(url, options);
+      return result ? Response.json(result) : new Response(null, { status: 204 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.mocked(getRepoCommits).mockResolvedValue([
+      { sha: 'm2', commit: { message: 'm2', author: { name: 'ada', date: '2026-06-20' } } },
+    ]);
+    vi.mocked(getRepoMeta).mockResolvedValue({ defaultBranch: 'main' });
+    vi.mocked(getRepoBranches).mockResolvedValue([
+      { name: 'main', sha: 'm2' },
+      { name: 'feature/search', sha: 'a1' },
+    ]);
+    vi.mocked(getCommitDetails).mockResolvedValue({ additions: 1, deletions: 1, files: [] });
+  });
+  afterEach(() => {
+    setGithubViaServer(false);
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('считает коммиты спринта и запоминает выбор', async () => {
+    const store = open();
+    const sprint = await card(/Спринт 1.*01\.06–14\.06.*2 комм\./);
+    fireEvent.click(sprint);
+    expect(sprint).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/Узлы: .* · спринт 1 ·/)).toBeInTheDocument();
+    expect(store.getState().sprints.selectedId).toBe(1);
+
+    fireEvent.click(await card('Все'));
+    expect(store.getState().sprints.selectedId).toBeNull();
+  });
+
+  it('дочитывает историю для спринта старше загруженной', async () => {
+    sprints = [OLD, JUNE];
+    const old = commit('m0', '2026-01-15', { parents: [] });
+    data = (url) =>
+      url.includes('since=')
+        ? {
+            ...base,
+            since: OLD.startAt,
+            commits: [...base.commits, old],
+            branches: [{ ...base.branches[0], commits: ['m2', 'm1', 'm0'] }, base.branches[1]],
+          }
+        : { ...base, truncated: { ...base.truncated, commits: true } };
+    open();
+    fireEvent.click(await card(/Спринт 0.*история не загружена/));
+    expect(await card(/Спринт 0.*1 комм\./)).toHaveAttribute('aria-pressed', 'true');
+    const urls = fetchMock.mock.calls.map(([url]) => url).filter((url) => url.includes('since='));
+    expect(urls).toHaveLength(1);
+  });
+
+  it('пишет, что в выбранном спринте нет коммитов', async () => {
+    sprints = [OLD];
+    open();
+    fireEvent.click(await card(/Спринт 0/));
+    expect(screen.getByText('Спринт 0: коммитов нет')).toBeInTheDocument();
+  });
+
+  it('создаёт, изменяет и удаляет спринт', async () => {
+    sprints = [];
+    open();
+    fireEvent.click(await card(/Добавить спринт/));
+    const dialog = await screen.findByRole('dialog', { name: /Спринты acme\/app/ });
+    const field = (name) => within(dialog).getByLabelText(name);
+    const click = (name) => fireEvent.click(within(dialog).getByRole('button', { name }));
+    const type = (name, value) => fireEvent.change(field(name), { target: { value } });
+
+    type('Первый день', '2026-06-15');
+    type('Последний день', '2026-06-01');
+    click('Добавить спринт');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('раньше первого');
+    type('Последний день', '2026-06-28');
+    type('Куда сливаются задачи', 'feature/search');
+    click('Добавить спринт');
+
+    expect(await within(dialog).findByText('15.06–28.06 · в feature/search')).toBeInTheDocument();
+    // Форма уже предлагает следующий спринт.
+    expect(field('Название')).toHaveValue('Спринт 2');
+    expect(field('Первый день')).toHaveValue('2026-06-29');
+
+    click('Изменить Спринт 1');
+    type('Название', 'Релиз');
+    click('Сохранить');
+    await within(dialog).findByText('Релиз');
+    expect(sprints).toEqual([
+      { id: 50, name: 'Релиз', ...periodOf('2026-06-15', '2026-06-28'), branch: 'feature/search' },
+    ]);
+
+    click('Изменить Релиз');
+    click('Отмена');
+    click('Удалить Релиз');
+    await waitFor(() => expect(within(dialog).queryByText('Релиз')).not.toBeInTheDocument());
+    click('Закрыть');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('предлагает итерации с доски GitHub Projects и открывает спринт из списка', async () => {
+    sprints = [];
+    const iteration = { title: 'Итерация 7', startDate: '2026-06-15', durationDays: 14 };
+    data = () => ({
+      ...base,
+      issues: [issue(1, { project: onBoard('Todo', '2026-06-16', iteration) })],
+    });
+    const store = open();
+    fireEvent.click(await card(/Добавить спринт/));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Добавить с доски' }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: /Итерация 7.*28\.06/ }));
+    expect(store.getState().sprints.selectedId).toBe(50);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});

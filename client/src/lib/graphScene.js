@@ -461,6 +461,7 @@ export function drawGraphScene(ctx, scene, options = {}) {
     selectedCommit = null,
     selectedBranch = null,
     hideSelectedLabel = false,
+    emptyText = 'Нет коммитов для выбранных фильтров',
   } = options;
   const palette = {
     grid: colors.grid ?? 'rgba(255, 255, 255, 0.06)',
@@ -484,7 +485,7 @@ export function drawGraphScene(ctx, scene, options = {}) {
 
   if (nodes.length === 0) {
     ctx.fillStyle = palette.text2;
-    ctx.fillText('Нет коммитов для выбранных фильтров', scene.width / 2, scene.height / 2);
+    ctx.fillText(emptyText, scene.width / 2, scene.height / 2);
     return;
   }
 

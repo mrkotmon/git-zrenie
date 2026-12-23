@@ -27,6 +27,9 @@ export default function Graph({
   sprints = SPRINTS,
   commit,
   mode = 'demo',
+  sprintId,
+  onSelectSprint,
+  onManageSprints,
   onBranchSelected,
   onSelectCommit,
   onDeselectCommit,
@@ -62,7 +65,10 @@ export default function Graph({
   const [selectedSha, setSelectedSha] = useState(SELECTED_COMMIT.sha);
   const [panY, setPanY] = useState(0);
   const [hiddenBranches, setHiddenBranches] = useState(() => new Set());
-  const [selectedSprint, setSelectedSprint] = useState('all');
+  const [demoSprint, setDemoSprint] = useState('all');
+  // У репозитория выбранный спринт хранится в Redux: его же открывает экран тимлида.
+  const isRepo = mode === 'repo';
+  const selectedSprint = isRepo ? (sprintId ?? 'all') : demoSprint;
   const [showFiles, setShowFiles] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
@@ -181,6 +187,10 @@ export default function Graph({
   const sprint = sprints.find((item) => item.id === selectedSprint);
   const sprintLabel =
     sprints.length === 0 ? 'все коммиты' : sprint ? sprint.label.toLowerCase() : 'все спринты';
+  const stageNote =
+    sprint && commits.length === 0
+      ? `${sprint.label}: ${sprint.emptyText ?? 'коммитов нет'}`
+      : null;
   const nodeStyleLabel = NODE_STYLES.find((item) => item.id === nodeStyle).label.toLowerCase();
 
   return (
@@ -219,7 +229,8 @@ export default function Graph({
             showFiles={showFiles}
             selectedBranch={activeBranch}
             hiddenBranches={hiddenBranches}
-            selectedSprint={selectedSprint}
+            // Коммиты репозитория уже отобраны по датам спринта.
+            selectedSprint={isRepo ? 'all' : selectedSprint}
             nodeStyle={nodeStyle}
             shadows={shadows}
             theme={theme}
@@ -229,6 +240,7 @@ export default function Graph({
             expanded={expanded}
             nodeStyleLabel={nodeStyleLabel}
             sprintLabel={sprintLabel}
+            note={stageNote}
             zoom={camera.zoom}
             onReset={resetCamera}
             onRotate={rotateCamera}
@@ -245,7 +257,10 @@ export default function Graph({
           <SprintsPanel
             sprints={sprints}
             selectedSprint={selectedSprint}
-            onSelectSprint={setSelectedSprint}
+            onSelectSprint={(id) =>
+              isRepo ? onSelectSprint?.(id === 'all' ? null : id) : setDemoSprint(id)
+            }
+            onManage={onManageSprints}
           />
         </main>
 

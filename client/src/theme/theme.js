@@ -232,6 +232,11 @@ export function createAppTheme(themeName = DEFAULT_THEME, accentName) {
           paper: { backgroundColor: palette.surfaceHero, backgroundImage: 'none' },
         },
       },
+      MuiDialog: {
+        styleOverrides: {
+          paper: { backgroundImage: 'none', border: `1px solid ${palette.border}` },
+        },
+      },
       MuiCssBaseline: {
         styleOverrides: {
           ':root': cssVariables(palette),

@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useParams } from 'react-router-dom';
 import { Button, CircularProgress } from '@mui/material';
 import AppHeader from '../../components/AppHeader.jsx';
+import SprintDialog from '../../components/SprintDialog.jsx';
 import { buildGraph } from '../../analysis/graph.js';
 import { assembleSnapshot } from '../../api/snapshot.js';
 import { isGithubViaServer } from '../../api/githubTransport.js';
@@ -22,6 +23,9 @@ import {
 } from '../../store/repoSlice.js';
 import { loadGraph } from '../../store/analysisSlice.js';
 import { registerRun } from '../../store/runsSlice.js';
+import { sprintSelected } from '../../store/sprintsSlice.js';
+import { sprintAt } from '../../lib/sprintDates.js';
+import { useSprintFilter } from './useSprintFilter.js';
 import Graph from './Graph.jsx';
 import '../Repo/Repo.css';
 
@@ -164,8 +168,8 @@ export default function RepoGraph() {
     [owner, name, branches.length, commits],
   );
 
-  const graphCommits = useMemo(() => {
-    let list = analysed?.commits ?? [];
+  const recentCommits = useMemo(() => {
+    const list = analysed?.commits ?? [];
     if (list.length === 0) {
       // Пока расчёта нет, показываем то, что уже загрузилось: основную ветку и концы остальных.
       const heads = Object.fromEntries(
@@ -179,17 +183,24 @@ export default function RepoGraph() {
         commits,
         heads,
       };
-      list = commits.length > 0 ? buildGraph(assembleSnapshot(known), []) : [];
+      return commits.length > 0 ? buildGraph(assembleSnapshot(known), []) : [];
     }
+    return list;
+  }, [analysed, commits, branches, defaultBranch, graphDetails, owner, name]);
+
+  const sprintFilter = useSprintFilter({ owner, name, commits: recentCommits, analysed });
+  const [sprintsOpen, setSprintsOpen] = useState(false);
+
+  const graphCommits = useMemo(() => {
     // Открытое API не сообщает размер коммита в общем списке, он приходит с деталями.
-    return list.map((item) => {
+    return sprintFilter.commits.map((item) => {
       const extra =
         details.sha === item.sha && details.status === 'succeeded'
           ? details
           : graphDetails[item.sha];
       return extra ? { ...item, added: extra.additions, removed: extra.deletions } : item;
     });
-  }, [analysed, commits, branches, defaultBranch, details, graphDetails, owner, name]);
+  }, [sprintFilter.commits, details, graphDetails]);
 
   const source = useMemo(() => {
     if (selected) {
@@ -284,6 +295,7 @@ export default function RepoGraph() {
       sha: source.sha.slice(0, 7),
       fullSha: source.fullSha,
       date: source.date ? dateFormat.format(source.date) : undefined,
+      sprint: source.date ? sprintAt(sprintFilter.items, source.date)?.name : undefined,
       author,
       authorInitials: initials,
       added: hasDetails ? details.additions : extra?.additions,
@@ -304,6 +316,7 @@ export default function RepoGraph() {
     defaultBranch,
     graphBranches,
     graphDetails,
+    sprintFilter.items,
     owner,
     name,
   ]);
@@ -399,16 +412,29 @@ export default function RepoGraph() {
   }
 
   return (
-    <Graph
-      repository={repository}
-      branches={metaStatus === 'succeeded' ? graphBranches : []}
-      commits={graphCommits}
-      sprints={[]}
-      commit={commit}
-      mode="repo"
-      onBranchSelected={selectBranch}
-      onSelectCommit={selectCommit}
-      onDeselectCommit={() => dispatch(commitSelected(null))}
-    />
+    <>
+      <Graph
+        repository={repository}
+        branches={metaStatus === 'succeeded' ? graphBranches : []}
+        commits={graphCommits}
+        sprints={sprintFilter.cards}
+        sprintId={sprintFilter.selected?.id}
+        onSelectSprint={(id) => dispatch(sprintSelected(id))}
+        onManageSprints={() => setSprintsOpen(true)}
+        commit={commit}
+        mode="repo"
+        onBranchSelected={selectBranch}
+        onSelectCommit={selectCommit}
+        onDeselectCommit={() => dispatch(commitSelected(null))}
+      />
+      <SprintDialog
+        open={sprintsOpen}
+        onClose={() => setSprintsOpen(false)}
+        owner={owner}
+        name={name}
+        branches={graphBranches.map((branch) => branch.name)}
+        suggested={analysed?.suggestedSprints}
+      />
+    </>
   );
 }
