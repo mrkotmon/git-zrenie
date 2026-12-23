@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import AnalysisNav from '../../../components/AnalysisNav.jsx';
 import logoUrl from '../../../assets/icons/logo.svg';
 import { REPOSITORY } from '../graphData.js';
+import SnowSwitch from '../../../festive/SnowSwitch.jsx';
 
 function plural(count, [one, few, many]) {
   const mod10 = count % 10;
@@ -56,6 +57,7 @@ export default function GraphHeader({ repository = REPOSITORY, mode = 'demo' }) 
         )}
 
         <p className="graph-header__stats">{stats}</p>
+        <SnowSwitch />
 
         {!isRepo && (
           <span className="graph-header__avatar" role="img" aria-label="Профиль: Анна Смирнова">

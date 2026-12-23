@@ -1,0 +1,43 @@
+.snowfall {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  pointer-events: none;
+}
+
+.snow-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--gz-border);
+  border-radius: var(--gz-radius-control);
+  background: transparent;
+  color: var(--gz-text-secondary);
+  cursor: pointer;
+}
+
+.snow-switch[aria-pressed='true'] {
+  color: #4aa3ff;
+}
+
+.snow-switch:hover {
+  border-color: var(--gz-border-strong);
+  background: var(--gz-surface-raised);
+}
+
+.snow-switch:focus-visible {
+  outline: 2px solid var(--gz-accent);
+  outline-offset: 3px;
+}
+
+.snow-switch path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

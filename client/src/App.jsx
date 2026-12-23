@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import RequireAuth from './components/RequireAuth.jsx';
+import Snowfall from './festive/Snowfall.jsx';
 import Graph from './pages/Graph/Graph.jsx';
 import RepoGraph from './pages/Graph/RepoGraph.jsx';
 import Landing from './pages/Landing/Landing.jsx';
@@ -60,29 +61,32 @@ export default function App() {
   }, [dispatch, location.pathname, logoutRequested]);
 
   return (
-    <Routes>
-      <Route path="/" element={<Landing />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/graph" element={<Graph />} />
-      <Route path="/repo/:owner/:name/graph" element={<RepoGraph />} />
-      <Route path="/repo/:owner/:name" element={<Repo />} />
-      <Route
-        path="/settings/*"
-        element={
-          <RequireAuth>
-            <Settings />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/runs"
-        element={
-          <RequireAuth>
-            <Runs />
-          </RequireAuth>
-        }
-      />
-      <Route path="*" element={<Landing />} />
-    </Routes>
+    <>
+      <Snowfall />
+      <Routes>
+        <Route path="/" element={<Landing />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/graph" element={<Graph />} />
+        <Route path="/repo/:owner/:name/graph" element={<RepoGraph />} />
+        <Route path="/repo/:owner/:name" element={<Repo />} />
+        <Route
+          path="/settings/*"
+          element={
+            <RequireAuth>
+              <Settings />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/runs"
+          element={
+            <RequireAuth>
+              <Runs />
+            </RequireAuth>
+          }
+        />
+        <Route path="*" element={<Landing />} />
+      </Routes>
+    </>
   );
 }
