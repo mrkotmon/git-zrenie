@@ -16,6 +16,7 @@ import {
   loadRepoMeta,
   selectSelectedCommit,
 } from '../../store/repoSlice.js';
+import { loadBranchStatuses } from '../../store/analysisSlice.js';
 import { registerRun } from '../../store/runsSlice.js';
 import Graph from './Graph.jsx';
 import '../Repo/Repo.css';
@@ -48,6 +49,7 @@ export default function RepoGraph() {
   const { owner, name } = useParams();
   const dispatch = useDispatch();
   const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
+  const branchStatuses = useSelector((state) => state.analysis.branches);
   const {
     status,
     commits,
@@ -58,6 +60,7 @@ export default function RepoGraph() {
     metaStatus,
     details,
     graphDetails,
+    extrasStatus,
     selectedSha,
     selectionCleared,
     selectedBranch,
@@ -119,6 +122,13 @@ export default function RepoGraph() {
     return () => request.abort();
   }, [dispatch, owner, name, ready, metaStatus, graphShas]);
 
+  // Статусы веток считает Web Worker. Ждём статистику коммитов: в ней даты последних коммитов.
+  useEffect(() => {
+    if (!ready || metaStatus !== 'succeeded' || extrasStatus !== 'succeeded') return undefined;
+    const request = dispatch(loadBranchStatuses({ owner, name }));
+    return () => request.abort();
+  }, [dispatch, owner, name, ready, metaStatus, extrasStatus]);
+
   useEffect(() => {
     if (!ready || !activeSha) return undefined;
     const request = dispatch(loadCommitDetails({ owner, name, sha: activeSha }));
@@ -132,14 +142,17 @@ export default function RepoGraph() {
       return a.name.localeCompare(b.name);
     });
 
+    const statuses =
+      branchStatuses.key === `${owner}/${name}`.toLowerCase() ? branchStatuses.items : {};
     return ordered.map((branch, index) => ({
       name: branch.name,
       sha: branch.sha ?? null,
       color: BRANCH_COLORS[index % BRANCH_COLORS.length],
-      status: branch.name === defaultBranch ? 'Основная' : 'Ветка',
-      tone: branch.name === defaultBranch ? 'neutral' : 'info',
+      status:
+        statuses[branch.name]?.status ?? (branch.name === defaultBranch ? 'Основная' : 'Ветка'),
+      tone: statuses[branch.name]?.tone ?? (branch.name === defaultBranch ? 'neutral' : 'info'),
     }));
-  }, [branches, defaultBranch]);
+  }, [branches, defaultBranch, branchStatuses, owner, name]);
 
   const repository = useMemo(
     () => ({

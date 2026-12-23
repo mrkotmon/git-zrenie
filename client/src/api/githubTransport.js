@@ -37,7 +37,7 @@ export function isGithubViaServer() {
   return viaServer;
 }
 
-async function sessionKnown(signal) {
+export async function sessionKnown(signal) {
   if (!ready) return;
   await ready;
   signal?.throwIfAborted();
