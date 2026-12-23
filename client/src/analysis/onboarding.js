@@ -9,6 +9,23 @@ const CODE =
 const MIGRATIONS = /(^|\/)(migrations?|database|db|schema)\//i;
 const ROUTE_SIZE = 6;
 
+// Столько релизов и хотфиксов уже рассказывают историю проекта сами.
+const ENOUGH_VERSIONS = 3;
+const MONTHS = [
+  'января',
+  'февраля',
+  'марта',
+  'апреля',
+  'мая',
+  'июня',
+  'июля',
+  'августа',
+  'сентября',
+  'октября',
+  'ноября',
+  'декабря',
+];
+
 const depth = (path) => path.split('/').length;
 const byDepth = (a, b) => depth(a) - depth(b) || a.localeCompare(b);
 
@@ -112,7 +129,39 @@ function branchHint(branch, { hasDevelop }) {
   return branch.pull ? `${who}, PR #${branch.pull}.` : `${who}.`;
 }
 
-/** «Как проект рос»: создание, релизы и слитые хотфиксы. */
+/**
+ * По одному PR на месяц: самый крупный, а если размеры неизвестны (без входа) — последний.
+ * Нужны проектам без релизов: иначе вся их история — дата создания.
+ */
+function monthlyPulls(snapshot, shown) {
+  const months = new Map();
+  for (const pull of snapshot.pullRequests) {
+    if (pull.state !== 'merged' || !pull.mergedAt || shown.has(pull.url)) continue;
+    const date = new Date(pull.mergedAt);
+    const key = `${date.getFullYear()}-${date.getMonth()}`;
+    if (!months.has(key)) months.set(key, { month: MONTHS[date.getMonth()], pulls: [] });
+    months.get(key).pulls.push(pull);
+  }
+  const size = (pull) => (pull.additions ?? 0) + (pull.deletions ?? 0);
+  return [...months.values()].map(({ month, pulls }) => {
+    const [main] = pulls.toSorted(
+      (a, b) => size(b) - size(a) || time(b.mergedAt) - time(a.mergedAt),
+    );
+    const label = size(main) > 0 ? 'Крупнейший' : 'Последний';
+    const count = plural(pulls.length, 'PR', 'PR', 'PR');
+    return {
+      at: main.mergedAt,
+      kind: 'pull',
+      title:
+        pulls.length === 1
+          ? `PR #${main.number}: ${main.title}`
+          : `${label} из ${count} ${month} — #${main.number}: ${main.title}`,
+      url: main.url,
+    };
+  });
+}
+
+/** «Как проект рос»: создание, релизы, слитые хотфиксы, а если их мало — главные PR по месяцам. */
 function timeline(snapshot) {
   const events = [];
   if (snapshot.repository.createdAt) {
@@ -135,6 +184,10 @@ function timeline(snapshot) {
       title: `Hotfix: ${pull.title}`,
       url: pull.url,
     });
+  }
+  const versions = events.filter((event) => event.kind !== 'start');
+  if (versions.length < ENOUGH_VERSIONS) {
+    events.push(...monthlyPulls(snapshot, new Set(versions.map((event) => event.url))));
   }
   const sorted = events.filter((event) => event.at).sort((a, b) => time(a.at) - time(b.at));
   // Начало проекта важно показать даже у долгой истории.

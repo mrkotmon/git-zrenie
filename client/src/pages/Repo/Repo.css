@@ -40,7 +40,8 @@
   color: var(--gz-text);
 }
 
-.repo-header__github {
+.repo-main__github {
+  justify-self: end;
   color: var(--gz-text-secondary);
   font-size: 14px;
   white-space: nowrap;
@@ -288,10 +289,6 @@
   .repo-header {
     flex-wrap: wrap;
     gap: 4px 16px;
-  }
-
-  .repo-header__github {
-    margin-left: 0;
   }
 
   .repo-main {

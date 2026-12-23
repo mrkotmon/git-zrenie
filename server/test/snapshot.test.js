@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createCache } from '../src/cache.js';
 import { GithubApiError } from '../src/githubApi.js';
 import { buildSnapshot, readCommitFiles } from '../src/snapshot.js';
@@ -119,6 +119,9 @@ describe('buildSnapshot', () => {
         Compare: () => {
           throw unavailable();
         },
+        BranchHistory: () => {
+          throw unavailable();
+        },
         Projects: () => {
           throw unavailable();
         },
@@ -131,11 +134,61 @@ describe('buildSnapshot', () => {
     expect(snapshot.branches[1]).toMatchObject({
       name: 'feature/a',
       aheadBy: null,
-      commits: [],
+      // От ветки остаётся хотя бы последний коммит, иначе на графе её не было бы.
+      commits: ['a2'],
+      truncated: true,
       lastCommitAt: '2026-12-12T00:00:00Z',
     });
     expect(snapshot.tree).toEqual([]);
     expect(snapshot.projectAccess).toBe('unavailable');
+  });
+
+  describe('когда GitHub не сравнил ветки', () => {
+    const answers = {
+      'не ответил': () => {
+        throw unavailable();
+      },
+      'вернул null с ошибкой': () => ({
+        data: { repository: { ref: { b0: null } } },
+        errors: [{ type: 'RESOURCE_LIMITS_EXCEEDED', message: 'Resource limits exceeded' }],
+      }),
+      'посчитал коммиты, но не отдал их': () => ({
+        data: { repository: { ref: { b0: { aheadBy: 2, behindBy: 1, commits: { nodes: [] } } } } },
+        errors: [],
+      }),
+    };
+
+    it.each(Object.entries(answers))('%s — читает историю самой ветки', async (_name, Compare) => {
+      const onWarning = vi.fn();
+      const asked = vi.fn();
+      const api = fakeGithubApi({
+        graphql: {
+          Compare,
+          BranchHistory: (variables) => {
+            asked(variables);
+            const recent = ['a2', 'a1', 'm1'].map((oid, i) =>
+              commit(oid, `2026-12-${12 - i}T00:00:00Z`),
+            );
+            return {
+              data: { repository: { b0: { target: { history: { nodes: recent } } } } },
+              errors: [],
+            };
+          },
+        },
+      });
+      const snapshot = await buildSnapshot(api, 'tok', { ...repo, onWarning });
+      expect(snapshot.branches[1]).toMatchObject({
+        commits: ['a2', 'a1'],
+        aheadBy: 2,
+        behindBy: null,
+        truncated: false,
+      });
+      expect(snapshot.commits.map(({ sha }) => sha)).toEqual(['m2', 'm1', 'a2', 'a1']);
+      expect(asked).toHaveBeenCalledWith(expect.objectContaining({ h0: 'refs/heads/feature/a' }));
+      expect(onWarning).toHaveBeenCalledWith(
+        expect.objectContaining({ step: 'compare', missing: 1 }),
+      );
+    });
   });
 
   it('не отдаёт приватный и несуществующий репозиторий', async () => {
