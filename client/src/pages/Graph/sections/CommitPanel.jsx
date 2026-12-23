@@ -1,6 +1,55 @@
+import { useState } from 'react';
 import GithubIcon from '../../../components/icons/GithubIcon.jsx';
 import { githubFileUrl } from '../../../lib/githubFileUrl.js';
 import { SELECTED_COMMIT } from '../graphData.js';
+
+const FILES_SHOWN = 6;
+
+function CommitFiles({ commit, files }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? files : files.slice(0, FILES_SHOWN);
+  return (
+    <section className="commit__section" aria-labelledby="commit-files-title">
+      <h4 id="commit-files-title">Изменённые файлы</h4>
+      <ul className="commit__files">
+        {shown.map((file) => {
+          const href = githubFileUrl(commit, file);
+          return (
+            <li key={file} title={file}>
+              {href ? (
+                <a href={href} target="_blank" rel="noopener noreferrer">
+                  {file}
+                </a>
+              ) : (
+                file
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {files.length > FILES_SHOWN && (
+        <button type="button" className="commit__more" onClick={() => setAll(!all)}>
+          {all ? 'Свернуть' : `Показать все: ${files.length}`}
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** Значение — текст, ссылка { text, url } или список ссылок. */
+function FactValue({ value }) {
+  if (Array.isArray(value)) {
+    return value.map((item) => <FactValue key={item.text} value={item} />);
+  }
+  if (typeof value === 'object') {
+    return (
+      <a href={value.url} target="_blank" rel="noreferrer">
+        {value.text}
+      </a>
+    );
+  }
+  return value;
+}
 
 export default function CommitPanel({ showFiles, onToggleFiles, commit = SELECTED_COMMIT }) {
   if (!commit) {
@@ -69,34 +118,16 @@ export default function CommitPanel({ showFiles, onToggleFiles, commit = SELECTE
         </div>
       )}
 
-      {files.length > 0 && (
-        <section className="commit__section" aria-labelledby="commit-files-title">
-          <h4 id="commit-files-title">Изменённые файлы</h4>
-          <ul className="commit__files">
-            {files.map((file) => {
-              const href = githubFileUrl(commit, file);
-              return (
-                <li key={file} title={file}>
-                  {href ? (
-                    <a href={href} target="_blank" rel="noopener noreferrer">
-                      {file}
-                    </a>
-                  ) : (
-                    file
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
+      {files.length > 0 && <CommitFiles key={commit.sha} commit={commit} files={files} />}
 
       {facts.length > 0 && (
         <dl className="commit__facts">
           {facts.map(([label, value]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>{value}</dd>
+              <dd>
+                <FactValue value={value} />
+              </dd>
             </div>
           ))}
         </dl>

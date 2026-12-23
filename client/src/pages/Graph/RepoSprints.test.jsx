@@ -11,7 +11,7 @@ import { setGithubViaServer } from '../../api/githubTransport.js';
 import { periodOf } from '../../lib/sprintDates.js';
 import { resetLoadedSnapshots } from '../../store/analysisSlice.js';
 import { renderWithStore, signedInState } from '../../test/renderWithStore.jsx';
-import { branch, commit, issue, onBoard, snapshot } from '../../test/snapshotFactory.js';
+import { branch, commit, issue, merged, onBoard, snapshot } from '../../test/snapshotFactory.js';
 
 vi.mock('../../api/github.js', () => ({
   getRepoCommits: vi.fn(),
@@ -213,5 +213,33 @@ describe('спринты на графе репозитория', () => {
 
     fireEvent.click(route.getByRole('button', { name: 'Закрыть маршрут' }));
     expect(screen.queryByRole('region', { name: 'Маршрут чтения' })).not.toBeInTheDocument();
+  });
+
+  it('показывает задачу, PR, эксперта и вклад выбранного коммита', async () => {
+    data = () => ({
+      ...base,
+      issues: [issue(12, { title: 'Поиск' })],
+      pullRequests: [
+        merged(7, 'feature/search', '2026-06-13', {
+          headSha: 'a1',
+          baseRef: 'main',
+          closesIssues: [12],
+        }),
+      ],
+    });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'feature/search, Слита' }));
+    expect(await screen.findByRole('link', { name: '#12 Поиск' })).toHaveAttribute(
+      'href',
+      'https://github.com/acme/app/issues/12',
+    );
+    expect(screen.getByRole('link', { name: '#7' })).toBeInTheDocument();
+    expect(screen.getByText('100% строк')).toBeInTheDocument();
+    expect(screen.getByText(/Слита в main в спринте «Спринт 1»/)).toBeInTheDocument();
+    expect(screen.queryByText('Кого спросить')).not.toBeInTheDocument();
+
+    // Файлы сервер прочитал только для m1.
+    fireEvent.click(screen.getByRole('button', { name: 'main, Основная' }));
+    await waitFor(() => expect(screen.queryByText('100% строк')).not.toBeInTheDocument());
   });
 });

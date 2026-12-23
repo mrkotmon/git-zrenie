@@ -1,4 +1,5 @@
 import { classifyBranches } from './branches.js';
+import { describeCommit } from './commit.js';
 import { buildGraph, historyStart, NO_LIMITS } from './graph.js';
 import { analyzeSprint } from './lead.js';
 import { analyzeModules } from './modules.js';
@@ -48,6 +49,11 @@ export function createEngine() {
         historyFrom: historyStart(snapshot),
         sprints: suggestSprints(snapshot),
       };
+    },
+    commit({ key, now, ...options }) {
+      const entry = repository(key);
+      const modules = modulesOf(entry, now);
+      return describeCommit(entry.snapshot, entry.files, modules, { ...options, now });
     },
     onboarding({ key, now }) {
       const entry = repository(key);
