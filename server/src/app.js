@@ -9,6 +9,7 @@ import { createGithubApi } from './githubApi.js';
 import { registerGithubRoutes } from './githubRoutes.js';
 import { registerSettingsRoutes } from './settingsRoutes.js';
 import { registerSite } from './site.js';
+import { registerSprintRoutes } from './sprintRoutes.js';
 import { createTokenVault, readToken, saveToken } from './tokens.js';
 
 const SESSION_COOKIE = 'gz_session';
@@ -192,6 +193,7 @@ export function buildApp({ db, github, config, githubApi = createGithubApi(), lo
 
   registerGithubRoutes(app, { db, vault, api: githubApi, currentUser });
   registerSettingsRoutes(app, { db, currentUser });
+  registerSprintRoutes(app, { db, vault, github, currentUser });
   if (config.staticDir) registerSite(app, config.staticDir);
 
   return app;
