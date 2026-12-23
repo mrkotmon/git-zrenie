@@ -137,7 +137,7 @@ describe('экран «Новичку»', () => {
   });
 
   it('считает карточки и строит историю проекта', () => {
-    expect(result.cards.branches).toEqual({ total: 5, active: 4, merged: 0, stale: 1 });
+    expect(result.cards.branches).toEqual({ total: 5, active: 4, merged: 0, stale: 1, unknown: 0 });
     expect(result.cards.people).toEqual({ total: 3, activeLast30: 2 });
     expect(result.timeline.map((event) => event.title)).toEqual([
       'Создан репозиторий',

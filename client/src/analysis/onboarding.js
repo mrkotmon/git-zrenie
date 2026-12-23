@@ -107,6 +107,7 @@ function branchHint(branch, { hasDevelop }) {
   if (branch.kind === 'support') return 'Старая версия на поддержке, только исправления.';
   if (branch.kind === 'merged') return 'Уже слита, ветку можно удалить.';
   if (branch.kind === 'stale') return 'Не ориентируйтесь на неё: заброшена.';
+  if (branch.kind === 'unknown') return 'Дата последнего коммита неизвестна.';
   const who = branch.lastAuthor ? `В работе у ${branch.lastAuthor}` : 'В работе';
   return branch.pull ? `${who}, PR #${branch.pull}.` : `${who}.`;
 }
@@ -172,6 +173,7 @@ export function analyzeOnboarding(snapshot, files, modules, { now = Date.now() }
         active: count('main', 'develop', 'release', 'support', 'active', 'review'),
         merged: count('merged'),
         stale: count('stale'),
+        unknown: count('unknown'),
       },
       versions: branches
         .filter((branch) => branch.role === 'release')

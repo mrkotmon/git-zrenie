@@ -170,6 +170,31 @@ describe('drawGraphScene', () => {
     expect(ctx.bezierCurveTo).toHaveBeenCalled();
   });
 
+  it('ставит номера маршрута над узлами и разводит соседние', () => {
+    const scene = buildGraphScene(commits, { width: 800, height: 500 });
+    const [first, second] = scene.nodes;
+    second.x = first.x;
+    second.y = first.y;
+    const marks = new Map([
+      [first.commit.sha, 'шаг 1, 3'],
+      [second.commit.sha, 'шаг 2'],
+      ['нет на графе', 'шаг 4'],
+    ]);
+    const ctx = fakeContext();
+    drawGraphScene(ctx, scene, { branches, marks });
+    const drawn = ctx.fillText.mock.calls.filter(([text]) => [...marks.values()].includes(text));
+    expect(drawn.map(([text]) => text)).toEqual(['шаг 1, 3', 'шаг 2']);
+    expect(drawn[0][2] - drawn[1][2]).toBe(24);
+
+    // У верхнего края сцены номер уходит под узел, а не за край.
+    first.y = 20;
+    second.y = 20;
+    ctx.fillText.mockClear();
+    drawGraphScene(ctx, scene, { branches, marks });
+    const top = ctx.fillText.mock.calls.filter(([text]) => [...marks.values()].includes(text));
+    expect(top.map(([, , y]) => y)).toEqual([49, 73]);
+  });
+
   it('работает без measureText у контекста', () => {
     const ctx = fakeContext();
     delete ctx.measureText;

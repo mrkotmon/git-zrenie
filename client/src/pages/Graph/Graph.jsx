@@ -30,6 +30,8 @@ export default function Graph({
   sprintId,
   onSelectSprint,
   onManageSprints,
+  marks,
+  banner,
   onBranchSelected,
   onSelectCommit,
   onDeselectCommit,
@@ -221,6 +223,8 @@ export default function Graph({
             zoom={camera.zoom}
           />
 
+          {banner}
+
           <GraphStage
             accent={accent}
             commits={commits}
@@ -241,6 +245,7 @@ export default function Graph({
             nodeStyleLabel={nodeStyleLabel}
             sprintLabel={sprintLabel}
             note={stageNote}
+            marks={marks}
             zoom={camera.zoom}
             onReset={resetCamera}
             onRotate={rotateCamera}

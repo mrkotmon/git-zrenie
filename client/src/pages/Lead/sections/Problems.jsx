@@ -1,4 +1,4 @@
-import MoreButton, { useExtra } from './MoreButton.jsx';
+import MoreButton, { useExtra } from '../../../components/MoreButton.jsx';
 
 const branchUrl = (owner, name, branch) =>
   `https://github.com/${owner}/${name}/tree/${branch.split('/').map(encodeURIComponent).join('/')}`;

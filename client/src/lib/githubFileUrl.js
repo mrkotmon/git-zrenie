@@ -14,3 +14,9 @@ export function githubFileUrl(commit, file) {
     return null;
   }
 }
+
+/** Файл или папка («src/») в основной ветке: HEAD GitHub подставит сам. */
+export function githubPathUrl(repoUrl, path) {
+  const parts = path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+  return `${repoUrl}/${path.endsWith('/') ? 'tree' : 'blob'}/HEAD/${parts}`;
+}

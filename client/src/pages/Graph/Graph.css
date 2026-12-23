@@ -722,6 +722,72 @@
   text-align: center;
 }
 
+/* Маршрут новичка */
+.route-bar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--g-border);
+  border-radius: 10px;
+  background: var(--g-surface);
+}
+
+.route-bar ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.route-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border: 1px solid var(--g-border);
+  border-radius: 8px;
+  background: var(--g-surface-2);
+  color: var(--g-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.route-bar li span {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--g-accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.route-bar button:hover:not(:disabled),
+.route-bar button[aria-pressed='true'] {
+  border-color: var(--g-accent);
+}
+
+.route-bar button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.route-bar p {
+  flex: 1 1 260px;
+  margin: 0;
+  color: var(--g-text-2);
+  font-size: 13px;
+}
+
 /* Спринты */
 .sprints {
   flex: 0 0 auto;

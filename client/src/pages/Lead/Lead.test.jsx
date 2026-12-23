@@ -182,9 +182,9 @@ describe('экран «Тимлиду»', () => {
     open();
     const button = await screen.findByRole('button', { name: 'Показать все: 10' });
     const last = screen.getByRole('link', { name: '#10 Задача 10' }).closest('li');
-    expect(last).toHaveClass('lead-page__extra');
+    expect(last).toHaveClass('report-extra');
     fireEvent.click(button);
-    expect(last).not.toHaveClass('lead-page__extra');
+    expect(last).not.toHaveClass('report-extra');
   });
 
   it('экспортирует в PDF с понятным именем файла', async () => {

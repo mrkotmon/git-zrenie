@@ -35,28 +35,8 @@
   min-width: 0;
 }
 
-/* Скрытые строки длинных списков; в PDF они есть. */
-@media screen {
-  .lead-page__extra {
-    display: none !important;
-  }
-}
-
 .lead-page__footnote {
   margin-top: 14px;
-}
-
-.lead-page__more {
-  margin-top: 12px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--gz-text-secondary);
-  font: inherit;
-  font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
 }
 
 .lead-problems table {
@@ -123,28 +103,6 @@
 
 .lead-tasks__number {
   color: var(--gz-text-muted);
-}
-
-.lead-badge {
-  flex: 0 0 auto;
-  padding: 3px 9px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--lead-badge) 16%, transparent);
-  color: var(--lead-badge);
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-
-.lead-badge--success {
-  --lead-badge: var(--gz-success);
-}
-
-.lead-badge--warning {
-  --lead-badge: var(--gz-warning);
-}
-
-.lead-badge--neutral {
-  --lead-badge: var(--gz-text-secondary);
 }
 
 .lead-people__head {
@@ -315,7 +273,7 @@
   .app-header,
   .snowfall,
   .lead-page__actions,
-  .lead-page__more,
+  .report-more,
   .MuiDialog-root {
     display: none !important;
   }
