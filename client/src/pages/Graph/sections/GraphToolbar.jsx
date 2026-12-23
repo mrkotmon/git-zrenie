@@ -12,6 +12,7 @@ export default function GraphToolbar({
   yaw,
   pitch,
   zoom,
+  children,
 }) {
   return (
     <div className="graph-toolbar">
@@ -75,6 +76,7 @@ export default function GraphToolbar({
           Перетаскивайте сцену, чтобы вращать · клик по коммиту — детали · поворот {yaw}°, наклон{' '}
           {pitch}° · масштаб {zoom}%
         </p>
+        {children}
       </div>
     </div>
   );

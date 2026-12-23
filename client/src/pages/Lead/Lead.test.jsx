@@ -127,6 +127,8 @@ describe('экран «Тимлиду»', () => {
     expect(screen.queryByRole('region', { name: 'Сводка' })).not.toBeInTheDocument();
     expect(await screen.findByText(/Спринт прошёл/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Спринт 23' })).toBeInTheDocument();
+    // Репозиторий попал в «Мои разборы», хотя граф не открывали.
+    expect(fetch).toHaveBeenCalledWith('/api/runs', expect.objectContaining({ method: 'POST' }));
     // Граф откроется с тем же спринтом.
     expect(store.getState().sprints.selectedId).toBe(1);
     expect(getSnapshot).toHaveBeenCalledTimes(1);

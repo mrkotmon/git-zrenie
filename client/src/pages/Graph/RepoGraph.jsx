@@ -317,6 +317,7 @@ export default function RepoGraph() {
       added: hasDetails ? details.additions : extra?.additions,
       removed: hasDetails ? details.deletions : extra?.deletions,
       files: hasDetails ? details.files : extra?.files,
+      deletedFiles: hasDetails ? details.deletedFiles : extra?.deletedFiles,
       githubUrl:
         source.htmlUrl ??
         `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/commit/${source.fullSha}`,
@@ -352,6 +353,7 @@ export default function RepoGraph() {
   };
 
   const selectCommit = (sha) => {
+    reachGoal(GOALS.COMMIT_SELECTED);
     dispatch(commitSelected(sha));
     const found = graphCommits.find((item) => item.sha === sha);
     if (found) dispatch(branchSelected(found.branch));

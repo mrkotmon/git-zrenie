@@ -1,4 +1,5 @@
 export function githubFileUrl(commit, file) {
+  if (commit.deletedFiles?.includes(file)) return null;
   try {
     const url = new URL(commit.githubUrl);
     const match = url.pathname.match(/^\/([^/]+)\/([^/]+)\/commit\/([0-9a-f]+)\/?$/i);

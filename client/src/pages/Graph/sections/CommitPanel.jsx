@@ -23,6 +23,7 @@ function CommitFiles({ commit, files }) {
               ) : (
                 file
               )}
+              {commit.deletedFiles?.includes(file) && <small> · удалён</small>}
             </li>
           );
         })}

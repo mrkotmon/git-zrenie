@@ -17,6 +17,7 @@ function readInitialColorMode() {
 export const SETTINGS_DEFAULTS = {
   display_name: null,
   custom_avatar_url: null,
+  default_screen: 'graph',
   color_mode: 'dark',
   accent_color: 'red',
   graph_theme: 'graphite',

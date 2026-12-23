@@ -3,6 +3,13 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { requestLogout } from '../../store/authSlice.js';
 import { updateSettings } from '../../store/settingsSlice.js';
+import { Choices } from './Choices.jsx';
+
+const SCREENS = [
+  { id: 'graph', label: 'Граф 2.5D' },
+  { id: 'onboarding', label: 'Новичку' },
+  { id: 'lead', label: 'Тимлиду' },
+];
 
 export function readAvatar(file) {
   return new Promise((resolve, reject) => {
@@ -104,6 +111,12 @@ export default function ProfileSettings() {
             }}
           />
         </label>
+        <Choices
+          label="Какой экран открывать первым"
+          value={values.default_screen}
+          options={SCREENS}
+          onChange={(id) => update({ default_screen: id })}
+        />
       </section>
       <section className="settings-card">
         <h2>Аккаунт GitHub</h2>

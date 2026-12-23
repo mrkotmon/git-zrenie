@@ -10,6 +10,7 @@ export default function Cta() {
   const navigate = useNavigate();
   const repoUrl = useSelector((state) => state.landing.repoUrl);
   const error = useSelector((state) => state.landing.error);
+  const screen = useSelector((state) => state.settings.values.default_screen);
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -19,7 +20,7 @@ export default function Cta() {
       reachGoal(GOALS.REPO_SUBMIT, { source: 'landing' });
       // https://github.com/owner/repo(.git) → /repo/owner/repo
       navigate(
-        `/repo/${normalized.replace('https://github.com/', '').replace(/\.git$/, '')}/graph`,
+        `/repo/${normalized.replace('https://github.com/', '').replace(/\.git$/, '')}/${screen}`,
       );
     }
   };

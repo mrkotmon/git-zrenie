@@ -76,6 +76,7 @@ const card = async (name) => within(await bar()).findByRole('button', { name });
 describe('спринты на графе репозитория', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: Date.parse('2026-06-24T12:00:00Z'), toFake: ['Date'] });
+    localStorage.clear();
     resetLoadedSnapshots();
     setGithubViaServer(true);
     sprints = [JUNE];
@@ -86,7 +87,11 @@ describe('спринты на графе репозитория', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     vi.mocked(getRepoCommits).mockResolvedValue([
-      { sha: 'm2', commit: { message: 'm2', author: { name: 'ada', date: '2026-06-20' } } },
+      {
+        sha: 'm2',
+        html_url: 'https://github.com/acme/app/commit/abc1234',
+        commit: { message: 'm2', author: { name: 'ada', date: '2026-06-20' } },
+      },
     ]);
     vi.mocked(getRepoMeta).mockResolvedValue({ defaultBranch: 'main' });
     vi.mocked(getRepoBranches).mockResolvedValue([
@@ -130,6 +135,20 @@ describe('спринты на графе репозитория', () => {
     expect(await card(/Спринт 0.*1 комм\./)).toHaveAttribute('aria-pressed', 'true');
     const urls = fetchMock.mock.calls.map(([url]) => url).filter((url) => url.includes('since='));
     expect(urls).toHaveLength(1);
+  });
+
+  it('на удалённый файл не ставит ссылку, которая открыла бы 404', async () => {
+    vi.mocked(getCommitDetails).mockResolvedValue({
+      additions: 1,
+      deletions: 9,
+      files: ['new.js', 'old.js'],
+      deletedFiles: ['old.js'],
+      htmlUrl: 'https://github.com/acme/app/commit/abc1234',
+    });
+    open();
+    expect(await screen.findByRole('link', { name: 'new.js' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'old.js' })).not.toBeInTheDocument();
+    expect(screen.getByText('· удалён')).toBeInTheDocument();
   });
 
   it('пишет, что в выбранном спринте нет коммитов', async () => {
@@ -234,6 +253,7 @@ describe('спринты на графе репозитория', () => {
       'https://github.com/acme/app/issues/12',
     );
     expect(screen.getByRole('link', { name: '#7' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Меню пользователя @ada' })).toBeInTheDocument();
     expect(screen.getByText('100% строк')).toBeInTheDocument();
     expect(screen.getByText(/Слита в main в спринте «Спринт 1»/)).toBeInTheDocument();
     expect(screen.queryByText('Кого спросить')).not.toBeInTheDocument();
@@ -241,5 +261,46 @@ describe('спринты на графе репозитория', () => {
     // Файлы сервер прочитал только для m1.
     fireEvent.click(screen.getByRole('button', { name: 'main, Основная' }));
     await waitFor(() => expect(screen.queryByText('100% строк')).not.toBeInTheDocument());
+  });
+
+  it('ищет коммиты на графе и переходит между найденными', async () => {
+    data = () => ({
+      ...base,
+      commits: [
+        { ...base.commits[0], message: 'Поиск: кнопка' },
+        { ...base.commits[1], message: 'Начало' },
+        { ...base.commits[2], message: 'Поиск по графу' },
+      ],
+    });
+    const store = open();
+    const chosen = () => store.getState().repo.selectedSha;
+    const field = await screen.findByRole('searchbox', { name: 'Поиск по коммитам' });
+    await card(/Спринт 1.*2 комм/);
+    const status = () => within(screen.getByRole('search')).getByRole('status');
+
+    fireEvent.change(field, { target: { value: 'начало' } });
+    expect(status()).toHaveTextContent('найдено 1');
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(chosen()).toBe('m1');
+    expect(status()).toHaveTextContent('1 из 1');
+
+    fireEvent.change(field, { target: { value: 'поиск' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Следующий найденный коммит' }));
+    expect(chosen()).toBe('m2');
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(chosen()).toBe('a1');
+    fireEvent.keyDown(field, { key: 'Enter', shiftKey: true });
+    expect(chosen()).toBe('m2');
+
+    // Скрытая ветка и коммиты вне спринта в поиск не попадают.
+    fireEvent.click(screen.getByRole('button', { name: 'Скрыть ветку feature/search' }));
+    expect(status()).toHaveTextContent('1 из 1');
+    fireEvent.click(await card(/Спринт 1/));
+    expect(status()).toHaveTextContent('не найдено');
+    expect(screen.getByRole('button', { name: 'Следующий найденный коммит' })).toBeDisabled();
+
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(field).toHaveValue('');
+    expect(chosen()).toBe('m2');
   });
 });

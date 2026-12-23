@@ -14,5 +14,7 @@ test('лендинг проверяет ссылку на репозиторий
   await page.goto('/');
   await page.getByLabel('Ссылка на репозиторий GitHub').fill('gitlab.com/acme/repo');
   await page.getByRole('button', { name: 'Разобрать' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Введите ссылку на репозиторий GitHub');
+  await expect(page.getByRole('alert')).toHaveText(
+    'Введите ссылку на репозиторий GitHub или owner/name',
+  );
 });

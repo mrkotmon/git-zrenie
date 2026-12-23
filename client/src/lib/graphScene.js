@@ -498,6 +498,8 @@ export function drawGraphScene(ctx, scene, options = {}) {
     hideSelectedLabel = false,
     // Номера шагов маршрута новичка: sha → «1» или «1, 3».
     marks = null,
+    // sha найденных поиском коммитов: остальные бледнеют.
+    found = null,
     emptyText = 'Нет коммитов для выбранных фильтров',
   } = options;
   const palette = {
@@ -636,7 +638,9 @@ export function drawGraphScene(ctx, scene, options = {}) {
     }
   }
 
-  const ordered = [...nodes].sort((a, b) => a.depth - b.depth);
+  // Найденные поиском рисуем последними, чтобы их не закрыли соседи.
+  const isFound = (node) => (found?.has(node.commit.sha) ? 1 : 0);
+  const ordered = [...nodes].sort((a, b) => isFound(a) - isFound(b) || a.depth - b.depth);
   const selectedFullSha = selectedCommit ? (selectedCommit.fullSha ?? selectedCommit.sha) : null;
   for (const node of ordered) {
     const color = branchColors.get(node.commit.branch) ?? palette.accent;
@@ -645,6 +649,15 @@ export function drawGraphScene(ctx, scene, options = {}) {
     const selected =
       selectedFullSha &&
       (node.commit.sha === selectedFullSha || node.commit.sha.startsWith(selectedFullSha));
+    const matched = found?.has(node.commit.sha);
+    const dim = found && !matched ? 0.25 : 1;
+    if (matched) {
+      ctx.strokeStyle = palette.accent;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, radius + 9, 0, TAU);
+      ctx.stroke();
+    }
 
     if (selected) {
       ctx.strokeStyle = color;
@@ -659,12 +672,12 @@ export function drawGraphScene(ctx, scene, options = {}) {
       ctx.stroke();
     }
 
-    ctx.globalAlpha = selected ? 1 : Math.max(0.7, strengths.get(node.commit.branch));
+    ctx.globalAlpha = dim * (selected ? 1 : Math.max(0.7, strengths.get(node.commit.branch)));
     drawNode(ctx, node, { color, radius, style: nodeStyle, surface: palette.surface });
     ctx.globalAlpha = 1;
 
     if (node.commit.merge || (node.commit.parents?.length ?? 0) > 1) {
-      ctx.strokeStyle = rgba(color, 0.85);
+      ctx.strokeStyle = rgba(color, 0.85 * dim);
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(node.x, node.y, radius + 4, 0, TAU);

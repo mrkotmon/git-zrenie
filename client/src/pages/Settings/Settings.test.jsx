@@ -30,13 +30,12 @@ describe('Настройки', () => {
     expect(screen.getByTestId('path')).toHaveTextContent('/login');
   });
 
-  it('сохраняет имя без выбора первого экрана', async () => {
+  it('сохраняет имя и первый экран', async () => {
     const store = renderApp({ url: '/settings/profile', preloadedState: signedInState });
     await screen.findByRole('heading', { name: 'Профиль' });
     const name = screen.getByLabelText('Отображаемое имя');
     fireEvent.change(name, { target: { value: 'Ада' } });
     fireEvent.blur(name);
-    expect(screen.queryByText('Какой экран открывать первым')).not.toBeInTheDocument();
     expect(store.getState().settings.values.display_name).toBe('Ада');
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith(
@@ -44,6 +43,9 @@ describe('Настройки', () => {
         expect.objectContaining({ method: 'PATCH' }),
       ),
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Тимлиду' }));
+    expect(screen.getByRole('button', { name: 'Тимлиду' })).toHaveAttribute('aria-pressed', 'true');
+    expect(store.getState().settings.values.default_screen).toBe('lead');
   });
 
   it('проверяет фото и читает допустимый файл', async () => {

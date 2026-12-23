@@ -29,7 +29,18 @@ test('гость создаёт спринт, фильтрует по нему �
     return route.fulfill({ json: { default_branch: 'main', tree: [] } });
   });
 
-  await page.goto('/repo/acme/app/graph');
+  // Короткая запись owner/name работает и на главной.
+  await page.goto('/');
+  await page.getByLabel('Ссылка на репозиторий GitHub').fill('acme/app');
+  await page.getByRole('button', { name: 'Разобрать' }).click();
+  await expect(page).toHaveURL(/\/repo\/acme\/app\/graph$/);
+
+  const search = page.getByRole('searchbox', { name: 'Поиск по коммитам' });
+  await search.fill('первый');
+  await search.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Первый' })).toBeVisible();
+  await search.press('Escape');
+
   await page.getByRole('button', { name: /Добавить спринт/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Спринты acme/app' });
   await dialog.getByLabel('Первый день').fill('2026-11-02');

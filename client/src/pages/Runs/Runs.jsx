@@ -102,7 +102,7 @@ export default function Runs() {
   }, [dispatch]);
 
   const open = (repo) => {
-    navigate(`${repoPath(repo)}/graph`);
+    navigate(`${repoPath(repo)}/${preferences.default_screen}`);
   };
 
   const handleSubmit = (event) => {

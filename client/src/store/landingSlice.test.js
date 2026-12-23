@@ -19,6 +19,12 @@ describe('normalizeRepoUrl', () => {
     );
   });
 
+  it('принимает короткую запись owner/name', () => {
+    expect(normalizeRepoUrl('mrkotmon/git-zrenie')).toBe('https://github.com/mrkotmon/git-zrenie');
+    expect(normalizeRepoUrl('acme/..')).toBeNull();
+    expect(normalizeRepoUrl('acme/app/issues')).toBeNull();
+  });
+
   it('отклоняет чужие ссылки и пустой ввод', () => {
     expect(normalizeRepoUrl('gitlab.com/acme/repo')).toBeNull();
     expect(normalizeRepoUrl('github.com/acme')).toBeNull();

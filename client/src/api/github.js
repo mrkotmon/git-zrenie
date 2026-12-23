@@ -219,6 +219,10 @@ export async function getCommitDetails(owner, repo, sha, { signal, fetchImpl } =
     files: Array.isArray(data.files)
       ? data.files.map((file) => file.filename).filter((name) => typeof name === 'string')
       : [],
+    // В этом коммите их уже нет: ссылка на такой файл открыла бы страницу 404.
+    deletedFiles: Array.isArray(data.files)
+      ? data.files.filter((file) => file.status === 'removed').map((file) => file.filename)
+      : [],
   };
 }
 

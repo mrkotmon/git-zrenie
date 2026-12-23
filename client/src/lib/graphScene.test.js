@@ -170,6 +170,20 @@ describe('drawGraphScene', () => {
     expect(ctx.bezierCurveTo).toHaveBeenCalled();
   });
 
+  it('выделяет найденные поиском коммиты и приглушает остальные', () => {
+    const scene = buildGraphScene(commits, { width: 800, height: 500 });
+    const ctx = fakeContext();
+    const alphas = [];
+    Object.defineProperty(ctx, 'globalAlpha', {
+      set(value) {
+        alphas.push(value);
+      },
+    });
+    drawGraphScene(ctx, scene, { branches, found: new Set([commits[0].sha]) });
+    const dimmed = alphas.filter((value) => value <= 0.25);
+    expect(dimmed).toHaveLength(commits.length - 1);
+  });
+
   it('ставит номера маршрута над узлами и разводит соседние', () => {
     const scene = buildGraphScene(commits, { width: 800, height: 500 });
     const [first, second] = scene.nodes;

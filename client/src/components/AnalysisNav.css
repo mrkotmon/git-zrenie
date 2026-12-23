@@ -27,8 +27,13 @@
 @media (max-width: 1550px) {
   .analysis-nav {
     top: auto;
+    right: 0;
     bottom: 4px;
-    transform: translateX(-50%);
+    left: 0;
+    justify-content: safe center;
+    padding: 0 12px;
+    overflow-x: auto;
+    transform: none;
   }
 
   .app-header:has(.analysis-nav),
