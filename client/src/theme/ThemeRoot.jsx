@@ -16,7 +16,9 @@ export default function ThemeRoot({ children }) {
   const effectiveTheme =
     mode === 'light' || (mode === 'system' && systemLight)
       ? 'paper'
-      : themeName === 'blueprint' ? 'blueprint' : 'graphite';
+      : themeName === 'blueprint'
+        ? 'blueprint'
+        : 'graphite';
   const muiTheme = useMemo(() => createAppTheme(effectiveTheme, accent), [effectiveTheme, accent]);
 
   useEffect(() => {

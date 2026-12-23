@@ -74,7 +74,10 @@ const initialState = { values: { ...SETTINGS_DEFAULTS }, status: 'idle', saving:
 
 const settingsSlice = createSlice({
   name: 'settings',
-  initialState: () => ({ ...initialState, values: { ...SETTINGS_DEFAULTS, color_mode: readInitialColorMode() } }),
+  initialState: () => ({
+    ...initialState,
+    values: { ...SETTINGS_DEFAULTS, color_mode: readInitialColorMode() },
+  }),
   reducers: {
     settingsPatched(state, action) {
       Object.assign(state.values, action.payload);
