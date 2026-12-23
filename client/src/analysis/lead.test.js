@@ -60,8 +60,8 @@ describe('проблемные ветки и PR', () => {
       pullRequests: [pull(1, 'a', { createdAt: '2026-06-01T10:00:00Z' })],
     });
     expect(result.problems.map((row) => [row.branch, row.kind])).toEqual([
-      ['b', 'stale'],
       ['a', 'review'],
+      ['b', 'stale'],
     ]);
     expect(result.cards.branches).toEqual({ total: 1, stale: 1, notPorted: 0 });
     expect(result.cards.openPulls).toEqual({ total: 1, overdue: 1 });

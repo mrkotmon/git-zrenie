@@ -16,7 +16,7 @@ test('гость создаёт спринт, фильтрует по нему �
       return route.fulfill({ json: { resources: { core: { remaining: 50 } } } });
     if (pathname.endsWith('/branches'))
       return route.fulfill({ json: [{ name: 'main', commit: { sha: 'c2' } }] });
-    if (pathname.endsWith('/pulls')) return route.fulfill({ json: [] });
+    if (/\/(pulls|issues|releases)$/.test(pathname)) return route.fulfill({ json: [] });
     if (pathname.includes('/commits/'))
       return route.fulfill({ json: { stats: { additions: 1, deletions: 0 }, files: [] } });
     if (pathname.endsWith('/commits'))
@@ -26,7 +26,7 @@ test('гость создаёт спринт, фильтрует по нему �
           commit('c1', 'Первый', '2026-11-03T10:00:00Z'),
         ],
       });
-    return route.fulfill({ json: { default_branch: 'main' } });
+    return route.fulfill({ json: { default_branch: 'main', tree: [] } });
   });
 
   await page.goto('/repo/acme/app/graph');
@@ -44,4 +44,10 @@ test('гость создаёт спринт, фильтрует по нему �
 
   await page.reload();
   await expect(card).toBeVisible();
+
+  // Тот же спринт открывается на экране тимлида.
+  await page.getByRole('link', { name: 'Тимлиду и скрам-мастеру' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Спринт 1' })).toBeVisible();
+  const people = page.getByRole('region', { name: 'Участие в спринте' });
+  await expect(people.getByText('ada')).toBeVisible();
 });

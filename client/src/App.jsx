@@ -6,6 +6,7 @@ import Snowfall from './festive/Snowfall.jsx';
 import Graph from './pages/Graph/Graph.jsx';
 import RepoGraph from './pages/Graph/RepoGraph.jsx';
 import Landing from './pages/Landing/Landing.jsx';
+import Lead from './pages/Lead/Lead.jsx';
 import Login from './pages/Login/Login.jsx';
 import Repo from './pages/Repo/Repo.jsx';
 import Runs from './pages/Runs/Runs.jsx';
@@ -68,6 +69,7 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/graph" element={<Graph />} />
         <Route path="/repo/:owner/:name/graph" element={<RepoGraph />} />
+        <Route path="/repo/:owner/:name/lead" element={<Lead />} />
         <Route path="/repo/:owner/:name" element={<Repo />} />
         <Route
           path="/settings/*"

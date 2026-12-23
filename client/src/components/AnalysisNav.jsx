@@ -8,6 +8,9 @@ export default function AnalysisNav({ owner, name }) {
       <NavLink className="analysis-nav__link" to={`${base}/graph`}>
         Граф 2.5D
       </NavLink>
+      <NavLink className="analysis-nav__link" to={`${base}/lead`}>
+        Тимлиду и скрам-мастеру
+      </NavLink>
       <NavLink className="analysis-nav__link" to={base} end>
         Обзор
       </NavLink>
