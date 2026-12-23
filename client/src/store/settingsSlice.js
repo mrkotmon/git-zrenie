@@ -1,6 +1,18 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { logoutUser } from './authSlice.js';
-import { themeChanged } from './uiSlice.js';
+import { readInitialTheme, themeChanged } from './uiSlice.js';
+
+export const COLOR_MODE_STORAGE_KEY = 'gz-color-mode';
+
+function readInitialColorMode() {
+  try {
+    const saved = localStorage.getItem(COLOR_MODE_STORAGE_KEY);
+    if (['dark', 'light', 'system'].includes(saved)) return saved;
+  } catch {
+    // Хранилище может быть недоступно.
+  }
+  return readInitialTheme() === 'paper' ? 'light' : 'dark';
+}
 
 export const SETTINGS_DEFAULTS = {
   display_name: null,
@@ -41,11 +53,14 @@ const pendingWrites = new WeakMap();
 export const updateSettings = createAsyncThunk(
   'settings/update',
   async (patch, { dispatch, getState }) => {
-    dispatch(settingsPatched(patch));
+    const changes = patch.graph_theme
+      ? { ...patch, color_mode: patch.graph_theme === 'paper' ? 'light' : 'dark' }
+      : patch;
+    dispatch(settingsPatched(changes));
     if (patch.graph_theme) dispatch(themeChanged(patch.graph_theme));
     if (!getState().auth.isAuthenticated) return;
     const previous = pendingWrites.get(dispatch) ?? Promise.resolve();
-    const write = previous.catch(() => {}).then(() => settingsRequest('PATCH', patch));
+    const write = previous.catch(() => {}).then(() => settingsRequest('PATCH', changes));
     pendingWrites.set(dispatch, write);
     try {
       await write;
@@ -59,7 +74,7 @@ const initialState = { values: { ...SETTINGS_DEFAULTS }, status: 'idle', saving:
 
 const settingsSlice = createSlice({
   name: 'settings',
-  initialState,
+  initialState: () => ({ ...initialState, values: { ...SETTINGS_DEFAULTS, color_mode: readInitialColorMode() } }),
   reducers: {
     settingsPatched(state, action) {
       Object.assign(state.values, action.payload);

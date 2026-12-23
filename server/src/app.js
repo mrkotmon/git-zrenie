@@ -10,7 +10,6 @@ import { registerGithubRoutes } from './githubRoutes.js';
 import { registerSettingsRoutes } from './settingsRoutes.js';
 import { createTokenVault, readToken, saveToken } from './tokens.js';
 
-
 const SESSION_COOKIE = 'gz_session';
 const STATE_COOKIE = 'gz_oauth_state';
 const WEEK = 7 * 24 * 60 * 60;

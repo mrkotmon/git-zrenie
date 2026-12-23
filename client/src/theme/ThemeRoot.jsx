@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import CssBaseline from '@mui/material/CssBaseline';
 import { ThemeProvider } from '@mui/material/styles';
 import { THEME_STORAGE_KEY } from '../store/uiSlice.js';
+import { COLOR_MODE_STORAGE_KEY } from '../store/settingsSlice.js';
 import { createAppTheme } from './theme.js';
 
 /** Применяет выбранную тему ко всему приложению: MUI-тема, CSS-переменные и data-theme на html. */
@@ -13,7 +14,9 @@ export default function ThemeRoot({ children }) {
     () => globalThis.matchMedia?.('(prefers-color-scheme: light)').matches ?? false,
   );
   const effectiveTheme =
-    mode === 'light' || (mode === 'system' && systemLight) ? 'paper' : 'graphite';
+    mode === 'light' || (mode === 'system' && systemLight)
+      ? 'paper'
+      : themeName === 'blueprint' ? 'blueprint' : 'graphite';
   const muiTheme = useMemo(() => createAppTheme(effectiveTheme, accent), [effectiveTheme, accent]);
 
   useEffect(() => {
@@ -28,10 +31,11 @@ export default function ThemeRoot({ children }) {
     document.documentElement.dataset.theme = effectiveTheme;
     try {
       localStorage.setItem(THEME_STORAGE_KEY, themeName);
+      localStorage.setItem(COLOR_MODE_STORAGE_KEY, mode);
     } catch {
       // Хранилище может быть недоступно — тогда тема просто не сохранится.
     }
-  }, [themeName, effectiveTheme]);
+  }, [themeName, effectiveTheme, mode]);
 
   return (
     <ThemeProvider theme={muiTheme}>
