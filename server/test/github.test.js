@@ -22,7 +22,7 @@ describe('createGithubClient', () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({
       client_id: 'id-1',
       redirect_uri: 'http://localhost:5173/login',
-      scope: 'read:user',
+      scope: 'read:user read:project',
       state: 'st-1',
     });
   });

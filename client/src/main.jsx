@@ -7,6 +7,7 @@ import { BrowserRouter } from 'react-router-dom';
 import '@fontsource-variable/ibm-plex-sans';
 import './index.css';
 import App from './App.jsx';
+import { waitForSession } from './api/githubTransport.js';
 import AppErrorBoundary from './components/AppErrorBoundary';
 import { store } from './store/store.js';
 import ThemeRoot from './theme/ThemeRoot.jsx';
@@ -22,6 +23,7 @@ async function enableMocks() {
 }
 
 await enableMocks();
+waitForSession();
 initAnalytics();
 
 createRoot(document.getElementById('root')).render(

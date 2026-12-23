@@ -5,20 +5,19 @@ import { findUserById, upsertUser } from './users.js';
 import { GithubRepositoryError } from './github.js';
 import { upsertRepository } from './repositories.js';
 import { deleteRun, listRuns, upsertRun } from './runs.js';
-<<<<<<< Updated upstream
-=======
 import { createGithubApi } from './githubApi.js';
 import { registerGithubRoutes } from './githubRoutes.js';
 import { registerSettingsRoutes } from './settingsRoutes.js';
 import { createTokenVault, readToken, saveToken } from './tokens.js';
->>>>>>> Stashed changes
+
 
 const SESSION_COOKIE = 'gz_session';
 const STATE_COOKIE = 'gz_oauth_state';
 const WEEK = 7 * 24 * 60 * 60;
 
-export function buildApp({ db, github, config, logger = false }) {
+export function buildApp({ db, github, config, githubApi = createGithubApi(), logger = false }) {
   const app = Fastify({ logger });
+  const vault = createTokenVault(config.sessionSecret);
   app.register(cookie, { secret: config.sessionSecret });
 
   // Подписанная cookie: подделать id пользователя без SESSION_SECRET нельзя,
@@ -72,9 +71,10 @@ export function buildApp({ db, github, config, logger = false }) {
         });
       }
 
+      let token;
       let profile;
       try {
-        const token = await github.exchangeCode(request.body.code);
+        token = await github.exchangeCode(request.body.code);
         profile = await github.fetchProfile(token);
       } catch (error) {
         request.log.warn({ err: error }, 'GitHub OAuth failed');
@@ -85,8 +85,9 @@ export function buildApp({ db, github, config, logger = false }) {
       }
 
       const user = await upsertUser(db, profile);
+      await saveToken(db, vault, user.id, token);
       reply.setCookie(SESSION_COOKIE, String(user.id), { ...cookieOptions, maxAge: WEEK });
-      return { user };
+      return { user: { ...user, github_connected: true } };
     },
   );
 
@@ -99,7 +100,9 @@ export function buildApp({ db, github, config, logger = false }) {
       if (request.cookies[SESSION_COOKIE]) reply.clearCookie(SESSION_COOKIE, { path: '/' });
       return reply.code(401).send({ error: 'unauthorized' });
     }
-    return user;
+    // Токена нет у тех, кто вошёл до его появления, и после отзыва доступа на GitHub.
+    const token = await readToken(db, vault, user.id);
+    return { ...user, github_connected: token !== null };
   });
 
   app.post('/api/auth/logout', async (request, reply) => {
@@ -132,7 +135,11 @@ export function buildApp({ db, github, config, logger = false }) {
       if (!user) return reply.code(401).send({ error: 'unauthorized' });
       let metadata;
       try {
-        metadata = await github.fetchPublicRepository(request.body.owner, request.body.name);
+        metadata = await github.fetchPublicRepository(
+          request.body.owner,
+          request.body.name,
+          await readToken(db, vault, user.id),
+        );
       } catch (error) {
         if (error instanceof GithubRepositoryError) {
           const status = error.code === 'repository_not_found' ? 404 : 503;
@@ -181,11 +188,8 @@ export function buildApp({ db, github, config, logger = false }) {
     },
   );
 
-<<<<<<< Updated upstream
-=======
   registerGithubRoutes(app, { db, vault, api: githubApi, currentUser });
   registerSettingsRoutes(app, { db, currentUser });
 
->>>>>>> Stashed changes
   return app;
 }

@@ -13,17 +13,18 @@ export class GithubRepositoryError extends Error {
   }
 }
 
-/**
- * Вход через GitHub OAuth: ссылка на страницу GitHub, обмен кода на токен, профиль.
- * Токен нужен только чтобы прочитать профиль, поэтому мы его не храним.
- */
+// Только чтение. read:project нужен, чтобы сопоставить задачи спринта с кодом.
+// Права repo не просим: приватные репозитории не поддерживаются.
+const SCOPES = 'read:user read:project';
+
+/** Вход через GitHub OAuth: ссылка на страницу GitHub, обмен кода на токен, профиль. */
 export function createGithubClient({ clientId, clientSecret, redirectUri, fetchImpl = fetch }) {
   return {
     authorizeUrl(state) {
       const url = new URL('https://github.com/login/oauth/authorize');
       url.searchParams.set('client_id', clientId);
       url.searchParams.set('redirect_uri', redirectUri);
-      url.searchParams.set('scope', 'read:user');
+      url.searchParams.set('scope', SCOPES);
       url.searchParams.set('state', state);
       return url.toString();
     },
@@ -61,7 +62,8 @@ export function createGithubClient({ clientId, clientSecret, redirectUri, fetchI
       return { githubId: user.id, login: user.login, avatarUrl: user.avatar_url };
     },
 
-    async fetchPublicRepository(owner, name) {
+    /** token необязателен: с ним запрос идёт в лимит пользователя, а не общий для сервера. */
+    async fetchPublicRepository(owner, name, token = null) {
       let response;
       try {
         response = await fetchImpl(
@@ -69,6 +71,7 @@ export function createGithubClient({ clientId, clientSecret, redirectUri, fetchI
           {
             headers: {
               Accept: 'application/vnd.github+json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
               'User-Agent': 'git-zrenie',
               'X-GitHub-Api-Version': '2026-03-10',
             },
