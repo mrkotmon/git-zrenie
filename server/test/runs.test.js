@@ -12,8 +12,7 @@ let github;
 
 beforeEach(async () => {
   db = await createDb({ databaseUrl });
-  if (databaseUrl)
-    await db.exec('DROP TABLE IF EXISTS schema_migrations, runs, repositories, users CASCADE');
+  if (databaseUrl) await db.exec('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
   await migrate(db);
   github = {
     authorizeUrl: vi.fn((state) => `https://github.com/login/oauth/authorize?state=${state}`),

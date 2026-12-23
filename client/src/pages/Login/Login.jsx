@@ -11,11 +11,6 @@ import './Login.css';
 
 const PERMISSIONS = [
   {
-    title: 'Чтение репозиториев',
-    scope: 'repo',
-    description: 'Ветки, коммиты и PR — включая приватные, если вы разрешите.',
-  },
-  {
     title: 'Чтение досок Projects',
     scope: 'read:project',
     description: 'Чтобы сопоставить задачи спринта с кодом.',
@@ -165,13 +160,14 @@ export default function Login() {
             <aside className="login__privacy">
               <LockIcon />
               <p>
-                Мы ничего не пишем в ваши репозитории. Доступ можно отозвать в настройках GitHub.
+                Читаем только публичные репозитории и ничего в них не пишем. Доступ можно отозвать в
+                настройках GitHub.
               </p>
             </aside>
 
             <div>
               <p className="login__demo">
-                Хотите сначала посмотреть? <Link to="/demo">Открыть демо без входа</Link>
+                Хотите сначала посмотреть? <Link to="/graph">Открыть демо без входа</Link>
               </p>
             </div>
           </div>

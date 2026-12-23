@@ -42,3 +42,10 @@ CREATE INDEX runs_user_created_idx ON runs (user_id, created_at DESC);
 CREATE INDEX runs_repository_created_idx ON runs (repository_id, created_at DESC);
 CREATE UNIQUE INDEX runs_user_repository_unique_idx ON runs (user_id, repository_id);
 CREATE INDEX runs_user_completed_idx ON runs (user_id, completed_at DESC);
+
+-- Токен GitHub хранится только в зашифрованном виде (AES-256-GCM, см. server/src/tokens.js).
+CREATE TABLE github_tokens (
+    user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    token_encrypted TEXT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

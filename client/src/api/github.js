@@ -1,3 +1,5 @@
+import { githubFetch } from './githubTransport.js';
+
 export const GITHUB_ERROR = Object.freeze({
   INVALID_REPOSITORY: 'invalid_repository',
   NOT_FOUND: 'not_found',
@@ -31,19 +33,12 @@ export async function getRepoCommits(owner, repo, { signal, fetchImpl = fetch } 
     );
   }
 
-  const url =
-    `https://api.github.com/repos/${encodeURIComponent(owner)}/` +
-    `${encodeURIComponent(repo)}/commits?per_page=100`;
   let response;
 
   try {
-    response = await fetchImpl(url, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2026-03-10',
-      },
+    response = await githubFetch(repoPath(owner, repo, '/commits?per_page=100'), {
       signal,
+      fetchImpl,
     });
   } catch (cause) {
     // Отмена запроса не считается сетевой ошибкой.
@@ -93,18 +88,11 @@ export async function getRepoCommits(owner, repo, { signal, fetchImpl = fetch } 
 }
 
 /** Общий разбор ответа GitHub API: сеть, 404, лимиты, HTTP-ошибки, JSON. */
-async function fetchGitHubJson(url, { signal, fetchImpl = fetch } = {}) {
+async function fetchGitHubJson(path, { signal, fetchImpl = fetch } = {}) {
   let response;
 
   try {
-    response = await fetchImpl(url, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2026-03-10',
-      },
-      signal,
-    });
+    response = await githubFetch(path, { signal, fetchImpl });
   } catch (cause) {
     if (cause?.name === 'AbortError') throw cause;
     throw new GitHubApiError(GITHUB_ERROR.NETWORK, 'Нет сети. Проверьте подключение.', { cause });
@@ -150,24 +138,14 @@ function assertValidRepository(owner, repo) {
   }
 }
 
-function repoUrl(owner, repo, suffix = '') {
-  return (
-    `https://api.github.com/repos/${encodeURIComponent(owner)}/` +
-    `${encodeURIComponent(repo)}${suffix}`
-  );
+function repoPath(owner, repo, suffix = '') {
+  return `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}${suffix}`;
 }
 
 /** Остаток лимита GitHub API. Эндпоинт /rate_limit сам лимит не расходует. */
 export async function getRateLimit({ signal, fetchImpl = fetch } = {}) {
   try {
-    const response = await fetchImpl('https://api.github.com/rate_limit', {
-      method: 'GET',
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2026-03-10',
-      },
-      signal,
-    });
+    const response = await githubFetch('/rate_limit', { signal, fetchImpl });
     if (!response.ok) return null;
     const data = await response.json();
     const remaining = data?.resources?.core?.remaining;
@@ -181,7 +159,7 @@ export async function getRateLimit({ signal, fetchImpl = fetch } = {}) {
 /** Метаданные репозитория: сейчас нужна только основная ветка. */
 export async function getRepoMeta(owner, repo, { signal, fetchImpl } = {}) {
   assertValidRepository(owner, repo);
-  const data = await fetchGitHubJson(repoUrl(owner, repo), { signal, fetchImpl });
+  const data = await fetchGitHubJson(repoPath(owner, repo), { signal, fetchImpl });
 
   if (!data || typeof data !== 'object' || typeof data.default_branch !== 'string') {
     throw new GitHubApiError(GITHUB_ERROR.INVALID_RESPONSE, 'GitHub вернул некорректные данные.');
@@ -193,7 +171,7 @@ export async function getRepoMeta(owner, repo, { signal, fetchImpl } = {}) {
 /** Ветки репозитория: имя и sha последнего коммита в ветке. */
 export async function getRepoBranches(owner, repo, { signal, fetchImpl } = {}) {
   assertValidRepository(owner, repo);
-  const data = await fetchGitHubJson(repoUrl(owner, repo, '/branches?per_page=100'), {
+  const data = await fetchGitHubJson(repoPath(owner, repo, '/branches?per_page=100'), {
     signal,
     fetchImpl,
   });
@@ -219,7 +197,7 @@ export async function getCommitDetails(owner, repo, sha, { signal, fetchImpl } =
     );
   }
 
-  const data = await fetchGitHubJson(repoUrl(owner, repo, `/commits/${encodeURIComponent(sha)}`), {
+  const data = await fetchGitHubJson(repoPath(owner, repo, `/commits/${encodeURIComponent(sha)}`), {
     signal,
     fetchImpl,
   });

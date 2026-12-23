@@ -79,7 +79,7 @@ describe('RepoGraph', () => {
     vi.mocked(getCommitDetails).mockReset();
     vi.mocked(reachGoal).mockClear();
     vi.mocked(getRateLimit).mockReset();
-    vi.mocked(getRateLimit).mockResolvedValue(50);
+    vi.mocked(getRateLimit).mockResolvedValue(60);
 
     vi.mocked(getRepoMeta).mockResolvedValue({ defaultBranch: 'main' });
     vi.mocked(getRepoBranches).mockResolvedValue([
@@ -205,7 +205,7 @@ describe('RepoGraph', () => {
       { name: 'main', sha: manyCommits[0].sha },
       { name: 'feature/search', sha: 'branchhead123' },
     ]);
-    vi.mocked(getRateLimit).mockResolvedValue(10);
+    vi.mocked(getRateLimit).mockResolvedValue(25);
     renderGraph();
 
     await screen.findByRole('heading', { name: 'Ветки' });

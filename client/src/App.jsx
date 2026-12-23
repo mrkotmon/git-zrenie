@@ -9,6 +9,7 @@ import Login from './pages/Login/Login.jsx';
 import Repo from './pages/Repo/Repo.jsx';
 import Runs from './pages/Runs/Runs.jsx';
 import { fetchCurrentUser, logoutUser } from './store/authSlice.js';
+import { setGithubViaServer } from './api/githubTransport.js';
 import { trackPage } from './monitoring/analytics.js';
 
 export default function App() {
@@ -17,6 +18,7 @@ export default function App() {
 
   const initialized = useSelector((state) => state.auth.initialized);
   const logoutRequested = useSelector((state) => state.auth.logoutRequested);
+  const githubConnected = useSelector((state) => Boolean(state.auth.user?.github_connected));
 
   const logoutStarted = useRef(false);
 
@@ -31,6 +33,11 @@ export default function App() {
       dispatch(fetchCurrentUser());
     }
   }, [dispatch, initialized]);
+
+  // Сессия известна — решаем, читать GitHub через сервер или напрямую.
+  useEffect(() => {
+    if (initialized) setGithubViaServer(githubConnected);
+  }, [initialized, githubConnected]);
 
   // Запускаем запрос выхода, когда пользователь уже перешёл на главную.
   useEffect(() => {
