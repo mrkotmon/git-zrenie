@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Button, CircularProgress } from '@mui/material';
 import AppHeader from '../../components/AppHeader.jsx';
 import SprintDialog from '../../components/SprintDialog.jsx';
@@ -27,6 +27,8 @@ import { sprintSelected } from '../../store/sprintsSlice.js';
 import { sprintAt } from '../../lib/sprintDates.js';
 import { useSprintFilter } from './useSprintFilter.js';
 import Graph from './Graph.jsx';
+import { useRoute } from './useRoute.js';
+import RouteBar from './sections/RouteBar.jsx';
 import '../Repo/Repo.css';
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU', {
@@ -190,6 +192,10 @@ export default function RepoGraph() {
 
   const sprintFilter = useSprintFilter({ owner, name, commits: recentCommits, analysed });
   const [sprintsOpen, setSprintsOpen] = useState(false);
+
+  // Маршрут новичка: /graph?route=1.
+  const [search, setSearch] = useSearchParams();
+  const route = useRoute({ owner, name, enabled: search.has('route') });
 
   const graphCommits = useMemo(() => {
     // Открытое API не сообщает размер коммита в общем списке, он приходит с деталями.
@@ -420,6 +426,17 @@ export default function RepoGraph() {
         sprints={sprintFilter.cards}
         sprintId={sprintFilter.selected?.id}
         onSelectSprint={(id) => dispatch(sprintSelected(id))}
+        marks={route.marks}
+        banner={
+          route.enabled && (
+            <RouteBar
+              route={route}
+              shown={new Set(graphCommits.map((item) => item.sha))}
+              onSelect={selectCommit}
+              onClose={() => setSearch({}, { replace: true })}
+            />
+          )
+        }
         onManageSprints={() => setSprintsOpen(true)}
         commit={commit}
         mode="repo"

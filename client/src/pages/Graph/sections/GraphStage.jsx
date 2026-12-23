@@ -123,6 +123,7 @@ export default function GraphStage({
   nodeStyleLabel,
   sprintLabel,
   note,
+  marks,
   zoom,
   onReset,
   onRotate,
@@ -195,6 +196,7 @@ export default function GraphStage({
       selectedCommit,
       selectedBranch,
       hideSelectedLabel: showFiles,
+      marks,
       // Пояснение о пустом спринте выводим обычным текстом поверх сцены.
       ...(note ? { emptyText: '' } : {}),
     });
@@ -217,6 +219,7 @@ export default function GraphStage({
     theme,
     accent,
     note,
+    marks,
   ]);
 
   useEffect(() => {

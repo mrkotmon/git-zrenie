@@ -1,4 +1,4 @@
-import MoreButton, { useExtra } from './MoreButton.jsx';
+import MoreButton, { useExtra } from '../../../components/MoreButton.jsx';
 
 const VERDICTS = {
   ok: { label: 'в порядке', tone: 'success' },
@@ -36,7 +36,7 @@ export default function Tasks({ data: { tasks, sprint } }) {
                   </a>
                   <p>{[task.text, task.assignees.join(', ')].filter(Boolean).join(' · ')}</p>
                 </div>
-                <span className={`lead-badge lead-badge--${tone}`}>{label}</span>
+                <span className={`report-badge report-badge--${tone}`}>{label}</span>
               </li>
             );
           })}

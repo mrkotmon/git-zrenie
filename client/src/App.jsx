@@ -8,6 +8,7 @@ import RepoGraph from './pages/Graph/RepoGraph.jsx';
 import Landing from './pages/Landing/Landing.jsx';
 import Lead from './pages/Lead/Lead.jsx';
 import Login from './pages/Login/Login.jsx';
+import Onboarding from './pages/Onboarding/Onboarding.jsx';
 import Repo from './pages/Repo/Repo.jsx';
 import Runs from './pages/Runs/Runs.jsx';
 import Settings from './pages/Settings/Settings.jsx';
@@ -69,6 +70,7 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/graph" element={<Graph />} />
         <Route path="/repo/:owner/:name/graph" element={<RepoGraph />} />
+        <Route path="/repo/:owner/:name/onboarding" element={<Onboarding />} />
         <Route path="/repo/:owner/:name/lead" element={<Lead />} />
         <Route path="/repo/:owner/:name" element={<Repo />} />
         <Route

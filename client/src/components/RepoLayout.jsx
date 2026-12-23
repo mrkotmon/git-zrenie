@@ -84,7 +84,7 @@ export function ReportNotes({ report, notes = [] }) {
 export function StatCard({ label, value, hint, warning = false }) {
   return (
     <div className="stat-card">
-      <span className="stat-card__label">{label}</span>
+      {label && <span className="stat-card__label">{label}</span>}
       <strong className="stat-card__value">{value}</strong>
       <span className={`stat-card__hint${warning ? ' stat-card__hint--warning' : ''}`}>{hint}</span>
     </div>

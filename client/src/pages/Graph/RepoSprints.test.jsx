@@ -43,6 +43,9 @@ let fetchMock;
 /** Сервер: снимок репозитория и спринты. */
 function answer(url, { method = 'GET', body } = {}) {
   if (url.includes('/snapshot')) return data(url);
+  if (url.includes('/commit-files')) {
+    return { files: { m1: [{ path: 'README.md', additions: 1, deletions: 0 }] } };
+  }
   if (method === 'DELETE') {
     sprints = sprints.filter(({ id }) => !url.endsWith(`/${id}`));
     return undefined;
@@ -59,10 +62,10 @@ function answer(url, { method = 'GET', body } = {}) {
   return { sprints };
 }
 
-function open() {
+function open(search = '') {
   return renderWithStore(<RepoGraph />, {
     path: '/repo/:owner/:name/graph',
-    url: '/repo/acme/app/graph',
+    url: `/repo/acme/app/graph${search}`,
     preloadedState: signedInState,
   });
 }
@@ -188,5 +191,27 @@ describe('спринты на графе репозитория', () => {
     fireEvent.click(await within(dialog).findByRole('button', { name: /Итерация 7.*28\.06/ }));
     expect(store.getState().sprints.selectedId).toBe(50);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('показывает на графе маршрут новичка', async () => {
+    data = () => ({
+      ...base,
+      tree: [
+        { path: 'README.md', size: 1 },
+        { path: 'src/index.js', size: 1 },
+      ],
+    });
+    open('?route=1');
+    const route = within(await screen.findByRole('region', { name: 'Маршрут чтения' }));
+    const first = await route.findByRole('button', { name: '1 README.md' });
+    await waitFor(() => expect(first).toBeEnabled());
+    fireEvent.click(first);
+    expect(route.getByText(/С чего всё начинается/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'm1' })).toBeInTheDocument();
+    // Файл не меняли в прочитанных коммитах: вести некуда.
+    expect(route.getByRole('button', { name: '2 index.js' })).toBeDisabled();
+
+    fireEvent.click(route.getByRole('button', { name: 'Закрыть маршрут' }));
+    expect(screen.queryByRole('region', { name: 'Маршрут чтения' })).not.toBeInTheDocument();
   });
 });

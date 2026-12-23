@@ -452,6 +452,41 @@ export function fileListLayout(scene, selectedCommit) {
   return { rows, fileCount: files?.length ?? null, width, left, top: node.y - 24 };
 }
 
+/** Номера шагов маршрута над узлами. */
+function drawMarks(ctx, nodes, marks, palette) {
+  ctx.font = `700 12px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const placed = [];
+  for (const node of nodes) {
+    const text = marks.get(node.commit.sha);
+    if (!text) continue;
+    const half = Math.max(11, textWidth(ctx, text) / 2 + 7);
+    let y = node.y - 28;
+    // Соседние коммиты стоят тесно: номер поднимаем, пока он не перестанет закрывать другие.
+    const covers = (mark) =>
+      Math.abs(mark.y - y) < 24 && Math.abs(mark.x - node.x) < mark.half + half;
+    while (y >= 14 && placed.some(covers)) y -= 24;
+    // У верхнего края места нет — ставим номер под узлом.
+    if (y < 14) {
+      y = node.y + 28;
+      while (placed.some(covers)) y += 24;
+    }
+    const up = y < node.y ? 1 : -1;
+    placed.push({ x: node.x, y, half });
+    ctx.fillStyle = palette.accent;
+    ctx.strokeStyle = palette.accent;
+    ctx.lineWidth = 1.5;
+    line(ctx, { x: node.x, y: y + 11 * up }, { x: node.x, y: node.y - 8 * up });
+    ctx.beginPath();
+    ctx.arc(node.x - half + 11, y, 11, Math.PI / 2, Math.PI * 1.5);
+    ctx.arc(node.x + half - 11, y, 11, -Math.PI / 2, Math.PI / 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(text, node.x, y + 1);
+  }
+}
+
 export function drawGraphScene(ctx, scene, options = {}) {
   const {
     colors = {},
@@ -461,6 +496,8 @@ export function drawGraphScene(ctx, scene, options = {}) {
     selectedCommit = null,
     selectedBranch = null,
     hideSelectedLabel = false,
+    // Номера шагов маршрута новичка: sha → «1» или «1, 3».
+    marks = null,
     emptyText = 'Нет коммитов для выбранных фильтров',
   } = options;
   const palette = {
@@ -686,6 +723,8 @@ export function drawGraphScene(ctx, scene, options = {}) {
     })),
     { drawn },
   );
+
+  if (marks) drawMarks(ctx, nodes, marks, palette);
 
   const selectedNode = selectedFullSha
     ? nodes.find(

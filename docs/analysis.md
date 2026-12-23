@@ -37,6 +37,10 @@ dispatch(loadSprintReport({ owner, name, sprint })); // → state.analysis.sprin
 
 `/repo/:owner/:name/lead`, код — `client/src/pages/Lead`. Открывается выбранный на графе спринт, а если его нет — текущий, последний прошедший или ближайший будущий. Пока спринтов нет, показываем последние 14 дней. «Экспорт в PDF» печатает ту же страницу через `window.print()` со стилями `@media print`: свёрнутые строки в файл попадают.
 
+## Экран «Новичку»
+
+`/repo/:owner/:name/onboarding`, код — `client/src/pages/Onboarding`. «Показать маршрут на графе» открывает `/graph?route=1`: над узлами стоят номера шагов, номер указывает на коммит, где файл меняли последним. Если этот коммит неизвестен или не попал на граф, полоса маршрута об этом говорит.
+
 ## Линии веток на графе
 
 `dispatch(loadGraph({ owner, name }))` → `state.analysis.branches`: `items` — статусы веток, `commits` — коммиты для сцены. Их готовит `analysis/graph.js`:

@@ -24,7 +24,7 @@
   color: var(--gz-text);
 }
 
-@media (max-width: 1450px) {
+@media (max-width: 1550px) {
   .analysis-nav {
     top: auto;
     bottom: 4px;
