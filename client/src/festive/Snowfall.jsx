@@ -16,6 +16,8 @@ const LEDGES = [
   '.login__card',
   '.repo-card',
   '.repo-panel',
+  '.stat-card',
+  '.report-panel',
   '.runs-card',
   '.settings-card',
 ].join(',');

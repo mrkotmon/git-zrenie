@@ -55,7 +55,11 @@ export function createEngine() {
     },
     sprint({ key, sprint, now }) {
       const entry = repository(key);
-      return analyzeSprint(entry.snapshot, modulesOf(entry, now), sprint, { now });
+      return {
+        ...analyzeSprint(entry.snapshot, modulesOf(entry, now), sprint, { now }),
+        // Для выбора ветки в настройках спринта.
+        branchNames: entry.snapshot.branches.map((branch) => branch.name),
+      };
     },
   };
 

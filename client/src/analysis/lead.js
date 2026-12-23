@@ -196,7 +196,11 @@ export function analyzeSprint(snapshot, modules, sprint, { now = Date.now() } = 
       }
     }
   }
-  problems.sort((a, b) => b.days - a.days || a.branch.localeCompare(b.branch));
+  // Сначала PR: в них ждёт человек. Старые ветки могут подождать, а их бывает много.
+  problems.sort(
+    (a, b) =>
+      Boolean(b.pull) - Boolean(a.pull) || b.days - a.days || a.branch.localeCompare(b.branch),
+  );
 
   // 2. Задачи спринта и код.
   const order = {

@@ -33,6 +33,10 @@ dispatch(loadSprintReport({ owner, name, sprint })); // → state.analysis.sprin
 
 Спринты создаёт пользователь: в форме он задаёт первый и последний день, в `[startAt, endAt)` их переводит `lib/sprintDates.js`. После входа они хранятся на сервере, без входа — в `localStorage`, а при первом входе переносятся в аккаунт (`store/sprintsSlice.js`). Выбранный спринт общий для графа и экрана тимлида.
 
+## Экран «Тимлиду»
+
+`/repo/:owner/:name/lead`, код — `client/src/pages/Lead`. Открывается выбранный на графе спринт, а если его нет — текущий, последний прошедший или ближайший будущий. Пока спринтов нет, показываем последние 14 дней. «Экспорт в PDF» печатает ту же страницу через `window.print()` со стилями `@media print`: свёрнутые строки в файл попадают.
+
 ## Линии веток на графе
 
 `dispatch(loadGraph({ owner, name }))` → `state.analysis.branches`: `items` — статусы веток, `commits` — коммиты для сцены. Их готовит `analysis/graph.js`:
