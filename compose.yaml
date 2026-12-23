@@ -1,0 +1,50 @@
+name: git-zrenie
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        VITE_YM_ID: ${VITE_YM_ID:-}
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+    init: true
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://gitzrenie:gitzrenie@db:5432/gitzrenie
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      SESSION_SECRET: ${SESSION_SECRET:?Запустите make run - он создаст .env}
+      OAUTH_REDIRECT_URI: http://localhost:${APP_PORT:-5173}/login
+      # Локально сайт открывается по http, а Safari не принимает Secure-cookie без https.
+      COOKIE_SECURE: 'false'
+    ports:
+      - '127.0.0.1:${APP_PORT:-5173}:3001'
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3001/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # База не публикуется наружу: к ней подключается только app, поэтому пароль не секретный.
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gitzrenie
+      POSTGRES_PASSWORD: gitzrenie
+      POSTGRES_DB: gitzrenie
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Через TCP: во время первой инициализации PostgreSQL слушает только сокет
+      # и сразу перезапускается, поэтому проверка по сокету ответила бы слишком рано.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'gitzrenie', '-d', 'gitzrenie']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:

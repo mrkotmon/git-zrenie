@@ -95,3 +95,22 @@ jobs:
         run: npm run format:check
       - name: Тесты сервера (PGlite в памяти, GitHub подменён)
         run: npm run test:coverage
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+      - name: make run
+        run: make run
+      - name: Сайт, сервер и база отвечают
+        run: |
+          curl -fsS http://localhost:5173/api/health
+          curl -fsS http://localhost:5173/repo/acme/app/graph | grep -q 'id="root"'
+          docker compose exec -T db psql -U gitzrenie -c 'SELECT count(*) FROM runs'
+      - name: Журнал при ошибке
+        if: failure()
+        run: docker compose logs

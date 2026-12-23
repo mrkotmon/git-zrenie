@@ -3,7 +3,7 @@ import { buildApp } from '../src/app.js';
 import { createDb, migrate } from '../src/db.js';
 import { findUserById } from '../src/users.js';
 
-const config = { sessionSecret: 'test-secret-test-secret-test-secret', production: false };
+const config = { sessionSecret: 'test-secret-test-secret-test-secret', secureCookies: false };
 
 let db;
 let app;

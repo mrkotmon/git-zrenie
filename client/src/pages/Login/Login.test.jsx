@@ -119,6 +119,15 @@ describe('Login page с кодом авторизации', () => {
     expect(screen.getByRole('link', { name: /Войти через GitHub/ })).toBeInTheDocument();
   });
 
+  it.each([
+    ['not_configured', /не настроен/],
+    ['access_denied', /отменили вход/],
+    ['something_new', /не подтвердил вход/],
+  ])('объясняет возврат с ошибкой %s', (error, text) => {
+    renderLogin({ initialEntries: [`/login?error=${error}`] });
+    expect(screen.getByRole('alert')).toHaveTextContent(text);
+  });
+
   it('находит существующую сессию без кода в адресе', async () => {
     vi.mocked(fetchCurrentUserApi).mockResolvedValue(demoUser);
 

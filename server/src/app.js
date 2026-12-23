@@ -8,6 +8,7 @@ import { deleteRun, listRuns, upsertRun } from './runs.js';
 import { createGithubApi } from './githubApi.js';
 import { registerGithubRoutes } from './githubRoutes.js';
 import { registerSettingsRoutes } from './settingsRoutes.js';
+import { registerSite } from './site.js';
 import { createTokenVault, readToken, saveToken } from './tokens.js';
 
 const SESSION_COOKIE = 'gz_session';
@@ -25,7 +26,7 @@ export function buildApp({ db, github, config, githubApi = createGithubApi(), lo
     path: '/',
     httpOnly: true,
     sameSite: 'lax',
-    secure: config.production,
+    secure: config.secureCookies,
     signed: true,
   };
 
@@ -40,6 +41,8 @@ export function buildApp({ db, github, config, githubApi = createGithubApi(), lo
 
   // Шаг 1: отправляем пользователя на GitHub. state защищает от подмены входа (CSRF).
   app.get('/api/auth/github', async (request, reply) => {
+    // Сюда переходят по кнопке «Войти», поэтому возвращаем на страницу, а не показываем JSON.
+    if (config.loginEnabled === false) return reply.redirect('/login?error=not_configured');
     const state = randomBytes(16).toString('hex');
     reply.setCookie(STATE_COOKIE, state, { ...cookieOptions, maxAge: 600 });
     return reply.redirect(github.authorizeUrl(state));
@@ -189,6 +192,7 @@ export function buildApp({ db, github, config, githubApi = createGithubApi(), lo
 
   registerGithubRoutes(app, { db, vault, api: githubApi, currentUser });
   registerSettingsRoutes(app, { db, currentUser });
+  if (config.staticDir) registerSite(app, config.staticDir);
 
   return app;
 }
