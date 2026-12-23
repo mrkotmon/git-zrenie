@@ -5,6 +5,7 @@ import { Button, Drawer, IconButton } from '@mui/material';
 import logoUrl from '../../../assets/icons/logo.svg';
 import BurgerIcon from '../../../components/icons/BurgerIcon.jsx';
 import GithubIcon from '../../../components/icons/GithubIcon.jsx';
+import SnowSwitch from '../../../festive/SnowSwitch.jsx';
 import ThemeSwitch from '../../../components/ThemeSwitch.jsx';
 import UserMenu from '../../../components/UserMenu.jsx';
 
@@ -34,6 +35,7 @@ export default function Header() {
           ))}
         </nav>
         <div className="header__actions">
+          <SnowSwitch />
           <ThemeSwitch className="header__theme" />
           <UserMenu className="header__login" />
           <IconButton

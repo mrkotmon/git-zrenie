@@ -8,7 +8,7 @@ describe('uiSlice', () => {
   });
 
   it('по умолчанию включает graphite', () => {
-    expect(reducer(undefined, { type: 'init' })).toEqual({ theme: DEFAULT_THEME });
+    expect(reducer(undefined, { type: 'init' }).theme).toBe(DEFAULT_THEME);
   });
 
   it('меняет тему и игнорирует неизвестную', () => {
