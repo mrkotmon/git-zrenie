@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { createStore } from '../store/store.js';
 import { themeChanged, THEME_STORAGE_KEY } from '../store/uiSlice.js';
+import { updateSettings } from '../store/settingsSlice.js';
 import ThemeRoot from './ThemeRoot.jsx';
 
 describe('ThemeRoot', () => {
@@ -30,7 +31,23 @@ describe('ThemeRoot', () => {
       store.dispatch(themeChanged('paper'));
     });
 
-    expect(document.documentElement.dataset.theme).toBe('paper');
+    expect(document.documentElement.dataset.theme).toBe('graphite');
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('paper');
+  });
+
+  it('применяет светлую тему независимо от стиля графа', () => {
+    const store = createStore();
+    render(
+      <Provider store={store}>
+        <ThemeRoot>
+          <p>Контент</p>
+        </ThemeRoot>
+      </Provider>,
+    );
+    act(() => {
+      store.dispatch(updateSettings({ color_mode: 'light', accent_color: 'blue' }));
+    });
+    expect(document.documentElement.dataset.theme).toBe('paper');
+    expect(store.getState().ui.theme).toBe('graphite');
   });
 });

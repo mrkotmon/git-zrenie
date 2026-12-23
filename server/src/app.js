@@ -7,6 +7,7 @@ import { upsertRepository } from './repositories.js';
 import { deleteRun, listRuns, upsertRun } from './runs.js';
 import { createGithubApi } from './githubApi.js';
 import { registerGithubRoutes } from './githubRoutes.js';
+import { registerSettingsRoutes } from './settingsRoutes.js';
 import { createTokenVault, readToken, saveToken } from './tokens.js';
 
 const SESSION_COOKIE = 'gz_session';
@@ -187,6 +188,7 @@ export function buildApp({ db, github, config, githubApi = createGithubApi(), lo
   );
 
   registerGithubRoutes(app, { db, vault, api: githubApi, currentUser });
+  registerSettingsRoutes(app, { db, currentUser });
 
   return app;
 }
