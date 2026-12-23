@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import Runs from './Runs.jsx';
+import { settingsPatched } from '../../store/settingsSlice.js';
 import { renderApp, renderWithStore, signedInState } from '../../test/renderWithStore.jsx';
 
 function renderRuns(runs = []) {
@@ -82,6 +83,13 @@ describe('Мои разборы', () => {
     });
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('открывает экран, который выбран первым в настройках', async () => {
+    const store = renderRuns();
+    act(() => store.dispatch(settingsPatched({ default_screen: 'lead' })));
+    fireEvent.click(await screen.findByRole('button', { name: /vitejs\/vite/ }));
+    expect(screen.getByTestId('path')).toHaveTextContent('/repo/vitejs/vite/lead');
   });
 
   it('показывает серверную историю и открывает выбранный репозиторий', async () => {

@@ -253,6 +253,7 @@ const repoSlice = createSlice({
           additions: action.payload.additions,
           deletions: action.payload.deletions,
           files: action.payload.files,
+          deletedFiles: action.payload.deletedFiles,
           message: action.payload.message ?? '',
           author: action.payload.author ?? null,
           date: action.payload.date ?? null,

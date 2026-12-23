@@ -124,6 +124,7 @@ export default function GraphStage({
   sprintLabel,
   note,
   marks,
+  found,
   zoom,
   onReset,
   onRotate,
@@ -197,6 +198,7 @@ export default function GraphStage({
       selectedBranch,
       hideSelectedLabel: showFiles,
       marks,
+      found,
       // Пояснение о пустом спринте выводим обычным текстом поверх сцены.
       ...(note ? { emptyText: '' } : {}),
     });
@@ -220,6 +222,7 @@ export default function GraphStage({
     accent,
     note,
     marks,
+    found,
   ]);
 
   useEffect(() => {

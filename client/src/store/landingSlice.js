@@ -1,12 +1,13 @@
 import { createSlice } from '@reduxjs/toolkit';
 
+// Адрес github.com необязателен: принимаем и owner/name.
 const GITHUB_REPO =
-  /^(?:https?:\/\/)?(?:www\.)?github\.com\/([a-z\d](?:[a-z\d-]{0,38}))\/([\w.-]+?)\/?$/i;
+  /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?([a-z\d](?:[a-z\d-]{0,38}))\/(?!\.{1,2}\/?$)([\w.-]+?)\/?$/i;
 
-export const REPO_ERROR = 'Введите ссылку на репозиторий GitHub';
+export const REPO_ERROR = 'Введите ссылку на репозиторий GitHub или owner/name';
 
 /**
- * Приводит ссылку к виду https://github.com/owner/repo.
+ * Приводит ссылку или owner/name к виду https://github.com/owner/repo.
  * Возвращает null, если это не ссылка на репозиторий GitHub.
  * @param {string} value
  * @returns {string | null}

@@ -209,15 +209,21 @@ export function createAppTheme(themeName = DEFAULT_THEME, accentName) {
               backgroundColor: palette.accentSoft,
             },
           },
-          outlinedInherit: {
-            borderColor: palette.border,
-            color: palette.text,
-            '&:hover': {
-              borderColor: palette.borderStrong,
-              backgroundColor: palette.surfaceRaised,
+        },
+        // В MUI 9 цвет и вид кнопки больше не складываются в класс outlinedInherit.
+        variants: [
+          {
+            props: { variant: 'outlined', color: 'inherit' },
+            style: {
+              borderColor: palette.border,
+              color: palette.text,
+              '&:hover': {
+                borderColor: palette.borderStrong,
+                backgroundColor: palette.surfaceRaised,
+              },
             },
           },
-        },
+        ],
       },
       MuiIconButton: {
         styleOverrides: {

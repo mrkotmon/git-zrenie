@@ -115,7 +115,7 @@ export default function Lead() {
   const range = sprintRange(sprint);
 
   return (
-    <RepoLayout owner={owner} name={name} className="lead-page">
+    <RepoLayout owner={owner} name={name} opened={Boolean(data)} className="lead-page">
       <header className="repo-layout__head">
         <div>
           <h1 className="repo-layout__title">{sprint.name}</h1>

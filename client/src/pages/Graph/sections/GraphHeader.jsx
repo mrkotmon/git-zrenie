@@ -1,8 +1,11 @@
 import { Link } from 'react-router-dom';
 import AnalysisNav from '../../../components/AnalysisNav.jsx';
+import UserMenu from '../../../components/UserMenu.jsx';
 import logoUrl from '../../../assets/icons/logo.svg';
 import { REPOSITORY } from '../graphData.js';
 import SnowSwitch from '../../../festive/SnowSwitch.jsx';
+
+const EXAMPLE = '/repo/mrkotmon/git-zrenie';
 
 function plural(count, [one, few, many]) {
   const mod10 = count % 10;
@@ -46,12 +49,13 @@ export default function GraphHeader({ repository = REPOSITORY, mode = 'demo' }) 
               >
                 Граф 2.5D
               </Link>
-              <a className="graph-header__link" href="#onboarding">
+              {/* В примере данные вымышленные, поэтому отчёты показываем на настоящем проекте. */}
+              <Link className="graph-header__link" to={`${EXAMPLE}/onboarding`}>
                 Новичку
-              </a>
-              <a className="graph-header__link" href="#lead">
+              </Link>
+              <Link className="graph-header__link" to={`${EXAMPLE}/lead`}>
                 Тимлиду и скрам-мастеру
-              </a>
+              </Link>
             </>
           </nav>
         )}
@@ -59,7 +63,9 @@ export default function GraphHeader({ repository = REPOSITORY, mode = 'demo' }) 
         <p className="graph-header__stats">{stats}</p>
         <SnowSwitch />
 
-        {!isRepo && (
+        {isRepo ? (
+          <UserMenu />
+        ) : (
           <span className="graph-header__avatar" role="img" aria-label="Профиль: Анна Смирнова">
             АС
           </span>

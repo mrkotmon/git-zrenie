@@ -205,7 +205,7 @@ describe('getCommitDetails', () => {
     const fetchImpl = vi.fn().mockResolvedValue(
       mockResponse(200, {
         stats: { additions: 5, deletions: 2 },
-        files: [{ filename: 'README.md' }],
+        files: [{ filename: 'README.md' }, { filename: 'old.js', status: 'removed' }],
       }),
     );
 
@@ -217,7 +217,8 @@ describe('getCommitDetails', () => {
       parents: [],
       additions: 5,
       deletions: 2,
-      files: ['README.md'],
+      files: ['README.md', 'old.js'],
+      deletedFiles: ['old.js'],
     });
     expect(fetchImpl.mock.calls[0][0]).toBe(`https://api.github.com/repos/team/app/commits/${sha}`);
   });

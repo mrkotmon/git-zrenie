@@ -1,13 +1,28 @@
+import { useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
-import { useSelector } from 'react-redux';
 import { Button, CircularProgress } from '@mui/material';
+import { rememberRepo } from '../lib/recentRepos.js';
 import { REPO_ERROR_TEXT } from '../lib/repoErrors.js';
+import { registerRun } from '../store/runsSlice.js';
 import AnalysisNav from './AnalysisNav.jsx';
 import AppHeader from './AppHeader.jsx';
 import './RepoLayout.css';
 
-/** Страница репозитория: шапка с вкладками и содержимое. */
-export default function RepoLayout({ owner, name, className = '', children }) {
+/**
+ * Страница репозитория: шапка с вкладками и содержимое.
+ * opened — данные прочитаны: репозиторий попадает в «Мои разборы», даже если граф не открывали.
+ */
+export default function RepoLayout({ owner, name, opened, className = '', children }) {
+  const dispatch = useDispatch();
+  const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
+
+  useEffect(() => {
+    if (!opened) return;
+    rememberRepo({ owner, name });
+    if (isAuthenticated) dispatch(registerRun({ owner, name }));
+  }, [dispatch, opened, isAuthenticated, owner, name]);
+
   return (
     <div className={`repo-layout ${className}`}>
       <AppHeader>

@@ -34,11 +34,14 @@
 | Страница репозитория: коммиты из GitHub API, графики по дням и по авторам на Canvas, детали коммита | сайт | готово |
 | Вход через GitHub, пользователь сохраняется в PostgreSQL | локально | готово |
 | Меню пользователя и серверная история публичных разборов | локально | готово |
-| Интерфейс страницы графа 2.5D | сайт | готово, сам граф на G5 |
+| Граф 2.5D: ветки, коммиты, поиск по коммитам, фильтр по спринтам, детали коммита | сайт | готово |
+| Спринты: создание вручную или из итераций GitHub Projects | сайт, без входа хранятся в браузере | готово |
+| Экран тимлида: проблемные ветки и PR, задачи без кода, участие, сводка к ретроспективе, экспорт в PDF | сайт, ревью и задачи с доски — после входа | готово |
+| Экран новичка: маршрут чтения, живые ветки, кого спросить, история проекта | сайт | готово |
+| Настройки профиля и внешнего вида | локально | готово |
 | Автодеплой на GitHub Pages, мониторинг ошибок в Sentry | сайт | готово |
 | Аналитика в Яндекс Метрике, цели описаны в [docs/analytics.md](docs/analytics.md) | сайт | готово |
-| Запуск всего проекта через `make run` | | в работе |
-| Линзы новичка и тимлида, настройки | | G5 |
+| Запуск всего проекта через `make run` | локально | готово |
 
 Страница репозитория работает и на GitHub Pages: коммиты публичных репозиториев читаются напрямую из GitHub API. Серверная история доступна при запуске Node-сервера и только для вошедших пользователей. После успешной загрузки репозитория сервер проверяет его метаданные через GitHub API и обновляет запись в «Моих разборах». Анонимные и приватные репозитории в серверную историю не попадают.
 
@@ -64,7 +67,7 @@ Figma: https://www.figma.com/design/0cewODosFvpQXMtYZBgfpq/Untitled?node-id=0-1&
 
 ![Архитектура Git Зрения](docs/img/git-zrenie-architecture.png)
 
-**Текущая реализация.** Frontend обращается к Node.js/Fastify-серверу. Сервер работает с PostgreSQL напрямую через `pg` либо со встроенным PGlite и использует GitHub API для OAuth и проверки метаданных публичных репозиториев. Сессия хранится в подписанной httpOnly-cookie, Redis не используется. Java-сервис в текущей архитектуре и реализации не используется. Запросы к базе разделены по модулям `server/src/users.js`, `server/src/repositories.js` и `server/src/runs.js`.
+**Текущая реализация.** Frontend обращается к Node.js/Fastify-серверу. Сервер работает с PostgreSQL напрямую через `pg` либо со встроенным PGlite и использует GitHub API для OAuth и проверки метаданных публичных репозиториев. Сессия хранится в подписанной httpOnly-cookie, Redis не используется. Java-сервис в текущей архитектуре и реализации не используется. Запросы к базе разделены по модулям `server/src/users.js`, `server/src/repositories.js`, `server/src/runs.js`, `server/src/sprints.js`, `server/src/userSettings.js` и `server/src/tokens.js`.
 
 ## Стек
 
@@ -74,12 +77,12 @@ Figma: https://www.figma.com/design/0cewODosFvpQXMtYZBgfpq/Untitled?node-id=0-1&
 | Frontend | React 19, Vite 8, React Router 7 | быстрая сборка | используется |
 | Состояние | Redux Toolkit 2 | предсказуемые срезы, DevTools | используется |
 | UI | MUI 9 | доступные компоненты, тёмная тема | используется |
-| Визуализация | Canvas 2D API | тысячи узлов, ручная 2.5D-проекция | графики коммитов, граф на G5 |
+| Визуализация | Canvas 2D API | тысячи узлов, ручная 2.5D-проекция | граф веток и графики коммитов |
 | Вычисления | Web Worker | статусы веток, владельцы папок, нагрузка и риски без блокировки интерфейса ([правила](docs/analysis.md)) | используется |
 | Кэш, PWA | IndexedDB (`idb`), `vite-plugin-pwa` | открытие разбора без сети | по желанию |
 | Backend/API | Node.js 24, Fastify 5 | OAuth, сессии, API истории, доступ к PostgreSQL и GitHub API | используется |
 | Данные GitHub | REST и GraphQL API через сервер, без входа — REST напрямую | лимит 5000 запросов в час вместо 60; ветки, PR, ревью, задачи | используется |
-| Хранилища | PostgreSQL 16 через `pg`; PGlite | пользователи, репозитории и история разборов | PostgreSQL при `DATABASE_URL`, иначе локальный PGlite |
+| Хранилища | PostgreSQL 16 через `pg`; PGlite | пользователи, репозитории, история разборов, спринты и настройки | PostgreSQL при `DATABASE_URL`, иначе локальный PGlite |
 | Тесты | Vitest, Testing Library, Playwright, MSW | unit, компоненты, e2e, моки | используется |
 | Качество | ESLint 10, Prettier | линтеры по требованию методички | используется |
 | Мониторинг | Sentry, Яндекс Метрика | ошибки и аналитика | используется |
@@ -101,6 +104,7 @@ Figma: https://www.figma.com/design/0cewODosFvpQXMtYZBgfpq/Untitled?node-id=0-1&
 | `repositories` | `id` (PK), `github_id` (unique, ID репозитория GitHub), `owner_login`, `name`, `url`, `is_private`, `default_branch`, `github_created_at`, `created_at` | Общая запись о репозитории |
 | `runs` | `id`, `user_id`, `repository_id`, `status`, `period_start`, `period_end`, `ref_name`, `result`, `error_code`, `created_at`, `completed_at` | История открытий и параметры разбора пользователя; `status`, `result` и `error_code` пока не используются |
 | `github_tokens` | `user_id` (PK), `token_encrypted`, `updated_at` | Зашифрованный токен GitHub для запросов от имени пользователя |
+| `user_settings` | `user_id` (PK), `display_name`, `custom_avatar_url`, `default_screen`, тема и вид графа, `updated_at` | Настройки пользователя |
 | `schema_migrations` | `version`, `applied_at` | Версии применённых миграций схемы |
 | `sprints` | `id`, `user_id`, `repository_id`, `name`, `start_at`, `end_at` (не входит в спринт), `branch`, `created_at` | Спринт — именованный период для анализа коммитов. У каждого пользователя свои |
 

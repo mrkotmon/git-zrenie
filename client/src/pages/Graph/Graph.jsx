@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { searchCommits } from '../../lib/searchCommits.js';
 import BranchesPanel from './sections/BranchesPanel.jsx';
 import CommitPanel from './sections/CommitPanel.jsx';
+import CommitSearch from './sections/CommitSearch.jsx';
 import GraphHeader from './sections/GraphHeader.jsx';
 import GraphStage from './sections/GraphStage.jsx';
 import GraphToolbar from './sections/GraphToolbar.jsx';
@@ -15,6 +17,7 @@ import {
   SPRINTS,
   VIEWS,
 } from './graphData.js';
+import { filterCommits } from '../../lib/graphScene.js';
 import { updateSettings } from '../../store/settingsSlice.js';
 import './Graph.css';
 
@@ -71,6 +74,7 @@ export default function Graph({
   // У репозитория выбранный спринт хранится в Redux: его же открывает экран тимлида.
   const isRepo = mode === 'repo';
   const selectedSprint = isRepo ? (sprintId ?? 'all') : demoSprint;
+  const [query, setQuery] = useState('');
   const [showFiles, setShowFiles] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
@@ -186,6 +190,17 @@ export default function Graph({
     });
   };
 
+  // Ищем среди того, что видно на графе: выбранный спринт и нескрытые ветки.
+  const matches = useMemo(
+    () =>
+      searchCommits(
+        filterCommits(commits, { selectedSprint: isRepo ? 'all' : selectedSprint, hiddenBranches }),
+        query,
+      ),
+    [commits, isRepo, selectedSprint, hiddenBranches, query],
+  );
+  const found = useMemo(() => matches && new Set(matches.map((item) => item.sha)), [matches]);
+
   const sprint = sprints.find((item) => item.id === selectedSprint);
   const sprintLabel =
     sprints.length === 0 ? 'все коммиты' : sprint ? sprint.label.toLowerCase() : 'все спринты';
@@ -221,7 +236,15 @@ export default function Graph({
             yaw={camera.yaw}
             pitch={camera.pitch}
             zoom={camera.zoom}
-          />
+          >
+            <CommitSearch
+              query={query}
+              onQueryChange={setQuery}
+              matches={matches}
+              selectedSha={selectedCommit?.fullSha ?? selectedCommit?.sha}
+              onSelect={selectCommit}
+            />
+          </GraphToolbar>
 
           {banner}
 
@@ -246,6 +269,7 @@ export default function Graph({
             sprintLabel={sprintLabel}
             note={stageNote}
             marks={marks}
+            found={found}
             zoom={camera.zoom}
             onReset={resetCamera}
             onRotate={rotateCamera}

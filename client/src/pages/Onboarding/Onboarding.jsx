@@ -190,7 +190,7 @@ export default function Onboarding() {
   const base = `/repo/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
 
   return (
-    <RepoLayout owner={owner} name={name}>
+    <RepoLayout owner={owner} name={name} opened={Boolean(data)}>
       <header className="repo-layout__head">
         <h1 className="repo-layout__title">
           Первый день в{' '}
