@@ -1,10 +1,15 @@
 import { layoutCommits, project } from './layout.js';
 
 const DEG = Math.PI / 180;
-const DAY_SPACING = 26;
+const MIN_STEP = 26;
+const MAX_STEP = 120;
 const HEIGHT_SCALE = 150;
 const LANE_SPACING = 150;
-const BACK_OFFSET = LANE_SPACING * 0.9;
+// Подписи дат и спринтов — перед последней дорожкой, где нет коммитов.
+const DATES_OFFSET = LANE_SPACING * 0.75;
+const SPRINTS_OFFSET = LANE_SPACING * 1.8;
+// Справа поверх canvas лежат кнопки управления сценой.
+const CONTROLS_WIDTH = 76;
 const TAU = Math.PI * 2;
 const FONT = '"IBM Plex Sans Variable", system-ui, sans-serif';
 const TICK_FRACTIONS = [0.25, 0.5, 1];
@@ -54,19 +59,35 @@ function formatSprint(id) {
  * а на экран переводятся тригонометрической проекцией с углами yaw и pitch.
  */
 export function buildGraphScene(commits, options = {}) {
-  const { yaw = 324, pitch = 36, zoom = 100, width = 800, height = 500, padding = 86 } = options;
-  const layout = layoutCommits(commits);
+  const {
+    yaw = 324,
+    pitch = 36,
+    zoom = 100,
+    width = 800,
+    height = 500,
+    padding = 60,
+    laneOrder,
+  } = options;
+  const layout = layoutCommits(commits, laneOrder);
   const yawRad = yaw * DEG;
   const pitchRad = pitch * DEG;
   const maxLines = commits.reduce((max, commit) => Math.max(max, changedLines(commit)), 0);
   const scaleMax = maxLines > 0 ? maxLines : 600;
+
+  const lastLane = layout.reduce((max, point) => Math.max(max, point.z), 0);
+  const lastStep = layout.reduce((max, point) => Math.max(max, point.x), 0);
+  // Чем больше веток, тем глубже сцена. Растягиваем и время, иначе коммиты жмутся друг к другу.
+  const step = Math.min(
+    MAX_STEP,
+    Math.max(MIN_STEP, (lastLane * LANE_SPACING * 1.5) / Math.max(1, lastStep)),
+  );
 
   const points = layout.map((point, index) => {
     const commit = commits[index];
     return {
       commit,
       lane: point.z,
-      x: point.x * DAY_SPACING,
+      x: point.x * step,
       y: heightForLines(commit.added, commit.removed, scaleMax) * HEIGHT_SCALE,
       z: point.z * LANE_SPACING,
     };
@@ -77,19 +98,20 @@ export function buildGraphScene(commits, options = {}) {
   const maxZ = maxLane * LANE_SPACING;
   const maxY = Math.max(3.2, ...points.map((point) => point.y / HEIGHT_SCALE));
   const axisMaxY = maxY * HEIGHT_SCALE;
-  const axisMaxX = Math.max(maxX + DAY_SPACING * 9, DAY_SPACING * 12);
-  const axisMaxZ = maxZ + LANE_SPACING * 0.9;
+  const axisMaxX = Math.max(maxX * 1.06, maxX + step * 2, MIN_STEP * 12);
+  const axisMaxZ = maxZ + LANE_SPACING * 0.5;
 
   const rawNodes = points.map((point) => ({
     point,
     world: project({ x: point.x, y: point.y, z: point.z }, yawRad, pitchRad),
   }));
 
+  const hasSprints = commits.some((commit) => commit.sprint);
+  const frontZ = maxZ + (hasSprints ? SPRINTS_OFFSET : DATES_OFFSET);
   const worldCorners = [
-    { x: 0, y: 0, z: -BACK_OFFSET },
-    { x: maxX, y: 0, z: -BACK_OFFSET },
-    { x: 0, y: 0, z: maxZ },
-    { x: maxX, y: 0, z: maxZ },
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 0, z: frontZ },
+    { x: maxX, y: 0, z: frontZ },
     { x: axisMaxX, y: 0, z: 0 },
     { x: 0, y: 0, z: axisMaxZ },
     { x: 0, y: axisMaxY, z: 0 },
@@ -155,17 +177,23 @@ export function buildGraphScene(commits, options = {}) {
   const sprints = [...sprintGroups.entries()].map(([id, group]) => ({
     id,
     label: formatSprint(id),
-    point: projectWorld(group.sum / group.count, 0, -BACK_OFFSET),
+    point: projectWorld(group.sum / group.count, 0, maxZ + SPRINTS_OFFSET),
   }));
 
   return {
     nodes,
     sprints,
+    dates: dateMarks(nodes).map(({ label, worldX }) => ({
+      label,
+      worldX,
+      point: projectWorld(worldX, 0, maxZ + DATES_OFFSET),
+    })),
     scale: fit,
     maxLane,
     maxX,
     maxZ,
     laneSpacing: LANE_SPACING,
+    step,
     projectWorld,
     width,
     height,
@@ -181,6 +209,18 @@ export function buildGraphScene(commits, options = {}) {
       })),
     },
   };
+}
+
+const dayFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' });
+
+/** Первый коммит каждого дня: шаг по оси одинаковый, поэтому даты подписываем у коммитов. */
+function dateMarks(nodes) {
+  const marks = [];
+  for (const node of [...nodes].sort((a, b) => a.worldX - b.worldX)) {
+    const label = dayFormat.format(new Date(node.commit.date)).replace('.', '');
+    if (!marks.some((mark) => mark.label === label)) marks.push({ label, worldX: node.worldX });
+  }
+  return marks;
 }
 
 function rgba(hex, alpha) {
@@ -215,13 +255,6 @@ function appendSmoothPath(ctx, points) {
     const c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 };
     ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, p2.x, p2.y);
   }
-}
-
-function traceSmoothPath(ctx, points) {
-  if (points.length === 0) return;
-  ctx.beginPath();
-  ctx.moveTo(points[0].x, points[0].y);
-  appendSmoothPath(ctx, points);
 }
 
 function drawArrow(ctx, from, to, color) {
@@ -302,7 +335,71 @@ function drawNode(ctx, node, { color, radius, style, surface }) {
   ctx.strokeRect(node.x - radius, node.y - radius, radius * 2, radius * 2);
 }
 
-function drawAxes(ctx, scene, palette) {
+const LABEL_GAP = 11;
+
+/**
+ * Рисует подписи по порядку важности. У подписи может быть несколько мест: берём первое, где
+ * нет ни текста, ни коммитов (nodes), затем просто без текста. Если заняты все — пропускаем.
+ * drawn общий на всю сцену, чтобы разные группы подписей не пересекались.
+ */
+function drawLabels(ctx, labels, { drawn, nodes = [], halo, maxX = Infinity }) {
+  for (const { text, places, font, color } of labels) {
+    ctx.font = font;
+    const width = textWidth(ctx, text);
+    const free = places
+      .map(({ x, y, align }) => {
+        const left = align === 'right' ? x - width : align === 'center' ? x - width / 2 : x;
+        return { x, y, align, left: left - 4, right: left + width + 4 };
+      })
+      .filter(
+        (box) =>
+          box.left >= 0 &&
+          box.right <= maxX &&
+          drawn.every(
+            (other) =>
+              Math.abs(other.y - box.y) >= LABEL_GAP ||
+              other.left >= box.right ||
+              box.left >= other.right,
+          ),
+      );
+    const covers = (box, node) =>
+      Math.abs(node.y - box.y) < 9 && node.x > box.left - 2 && node.x < box.right + 2;
+    const box = free.find((item) => !nodes.some((node) => covers(item, node))) ?? free[0];
+    if (!box) continue;
+    drawn.push(box);
+    ctx.textAlign = box.align;
+    if (halo) {
+      // Обводка цветом фона: подпись читается, даже если под ней проходит линия.
+      ctx.strokeStyle = halo;
+      ctx.lineWidth = 4;
+      ctx.lineJoin = 'round';
+      ctx.strokeText?.(text, box.x, box.y);
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(text, box.x, box.y);
+  }
+}
+
+/** Плавный переход между дорожками: лента отходит вдоль времени и так же возвращается. */
+function transition(scene, from, to, floor) {
+  const middle = (from.worldX + to.worldX) / 2;
+  const at = (x, node) => scene.projectWorld(x, floor ? 0 : node.worldY, node.worldZ);
+  return [at(middle, from), at(middle, to), floor ? to.floor : to];
+}
+
+/** Путь ветки: отход от основной, её коммиты и возврат. floor — тот же путь по плоскости,
+ * move = false продолжает уже начатый контур. */
+function traceBranch(ctx, scene, { forkNode, list, mergeNode }, floor = false, move = true) {
+  const point = (node) => (floor ? node.floor : node);
+  const start = point(forkNode ?? list[0]);
+  if (move) ctx.moveTo(start.x, start.y);
+  const curve = ([a, b, end]) => ctx.bezierCurveTo(a.x, a.y, b.x, b.y, end.x, end.y);
+  if (forkNode) curve(transition(scene, forkNode, list[0], floor));
+  appendSmoothPath(ctx, list.map(point));
+  if (mergeNode) curve(transition(scene, list.at(-1), mergeNode, floor));
+}
+
+function drawAxes(ctx, scene, palette, drawn) {
   const { axis } = scene;
   drawArrow(ctx, axis.origin, axis.xEnd, palette.text2);
   drawArrow(ctx, axis.origin, axis.zEnd, palette.text2);
@@ -314,19 +411,26 @@ function drawAxes(ctx, scene, palette) {
 
   ctx.textAlign = 'left';
   ctx.fillText('Время', axis.xEnd.x + 6, axis.xEnd.y - 10);
-  ctx.textAlign = 'center';
-  ctx.fillText('Ветки', axis.zEnd.x, axis.zEnd.y + 16);
+  ctx.textAlign = 'right';
+  ctx.fillText('Ветки', axis.zEnd.x - 10, axis.zEnd.y - 14);
   ctx.textAlign = 'left';
+  // При взгляде сверху высота не видна, и её подписи слиплись бы в одну точку.
+  if (Math.hypot(axis.yEnd.x - axis.origin.x, axis.yEnd.y - axis.origin.y) < 24) return;
   ctx.fillText('Строк в коммите', axis.yEnd.x + 8, axis.yEnd.y - 8);
 
-  ctx.font = `11px ${FONT}`;
-  ctx.textAlign = 'right';
-  for (const tick of axis.ticks) {
-    ctx.strokeStyle = palette.text2;
-    ctx.lineWidth = 1;
-    line(ctx, { x: tick.point.x - 5, y: tick.point.y }, tick.point);
-    ctx.fillText(tick.label, tick.point.x - 9, tick.point.y);
-  }
+  ctx.strokeStyle = palette.text2;
+  ctx.lineWidth = 1;
+  for (const tick of axis.ticks) line(ctx, { x: tick.point.x - 5, y: tick.point.y }, tick.point);
+  drawLabels(
+    ctx,
+    axis.ticks.toReversed().map(({ label, point }) => ({
+      text: label,
+      places: [{ x: point.x - 9, y: point.y, align: 'right' }],
+      font: `11px ${FONT}`,
+      color: palette.text2,
+    })),
+    { drawn },
+  );
 }
 
 /** Рисует сцену графа на переданном 2D-контексте canvas. */
@@ -343,7 +447,7 @@ export function fileListLayout(scene, selectedCommit) {
         ? ['Нет изменённых файлов']
         : files;
   const width = Math.min(260, Math.max(1, scene.width - 24));
-  const placeRight = node.x + 24 + width <= scene.width - 12;
+  const placeRight = node.x + 24 + width <= scene.width - CONTROLS_WIDTH;
   const left = placeRight ? node.x + 24 : Math.max(12, node.x - width - 24);
   return { rows, fileCount: files?.length ?? null, width, left, top: node.y - 24 };
 }
@@ -367,7 +471,11 @@ export function drawGraphScene(ctx, scene, options = {}) {
     border: colors.border ?? '#343c4a',
     accent: colors.accent ?? '#d0302a',
   };
-  const branchColors = new Map(branches.map((branch) => [branch.name, branch.color]));
+  // Цвет основной ветки задан переменной темы, а canvas понимает только готовое значение.
+  const branchColors = new Map(
+    branches.map(({ name, color }) => [name, color?.startsWith('var(') ? palette.text : color]),
+  );
+  const kinds = new Map(branches.map((branch) => [branch.name, branch.kind]));
   const nodes = scene.nodes;
 
   ctx.font = `13px ${FONT}`;
@@ -382,17 +490,16 @@ export function drawGraphScene(ctx, scene, options = {}) {
 
   ctx.strokeStyle = palette.grid;
   ctx.lineWidth = 1;
-  const timeSteps = 8;
-  for (let i = 0; i <= timeSteps; i += 1) {
-    const x = (scene.maxX * i) / timeSteps;
-    line(ctx, scene.projectWorld(x, 0, 0), scene.projectWorld(x, 0, scene.maxZ));
+  for (const { worldX, point } of scene.dates) {
+    line(ctx, scene.projectWorld(worldX, 0, 0), point);
   }
   for (let lane = 0; lane <= scene.maxLane; lane += 1) {
     const z = lane * scene.laneSpacing;
     line(ctx, scene.projectWorld(0, 0, z), scene.projectWorld(scene.maxX, 0, z));
   }
 
-  drawAxes(ctx, scene, palette);
+  const drawn = [];
+  drawAxes(ctx, scene, palette, drawn);
 
   const byBranch = new Map();
   for (const node of nodes) {
@@ -400,83 +507,74 @@ export function drawGraphScene(ctx, scene, options = {}) {
     if (!byBranch.has(name)) byBranch.set(name, []);
     byBranch.get(name).push(node);
   }
-  for (const list of byBranch.values()) {
-    list.sort((a, b) => Date.parse(a.commit.date) - Date.parse(b.commit.date));
-  }
+  for (const list of byBranch.values()) list.sort((a, b) => a.worldX - b.worldX);
 
   const nodeBySha = new Map(nodes.map((node) => [node.commit.sha, node]));
-  const branchPaths = [];
-  for (const [name, list] of byBranch) {
-    let forkNode = null;
-    let mergeNode = null;
-    if (name !== 'main' && list.length > 0) {
-      const first = list[0];
-      forkNode =
-        (first.commit.parents ?? [])
-          .map((sha) => nodeBySha.get(sha))
-          .find((parent) => parent && parent.commit.branch !== name) ?? null;
-      const head = list[list.length - 1];
-      mergeNode =
-        nodes.find(
-          (node) => node.commit.branch !== name && (node.commit.parents ?? []).includes(head.sha),
-        ) ?? null;
+  // Кто в какой коммит слит: { sha последнего коммита ветки → коммит слияния }.
+  const mergedInto = new Map();
+  for (const node of nodes) {
+    for (const sha of (node.commit.parents ?? []).slice(1)) {
+      if (nodeBySha.get(sha)?.commit.branch !== node.commit.branch) mergedInto.set(sha, node);
     }
+  }
 
-    const sequence = [];
-    if (forkNode) sequence.push(forkNode);
-    for (const node of list) {
-      if (!sequence.includes(node)) sequence.push(node);
-    }
-    if (mergeNode && !sequence.includes(mergeNode)) sequence.push(mergeNode);
-    branchPaths.push({
+  const branchPaths = [...byBranch].map(([name, list]) => {
+    const kind = kinds.get(name);
+    const active = selectedBranch === name;
+    const isMain = kind === 'main' || name === 'main';
+    const done = kind === 'merged' || kind === 'stale';
+    return {
       name,
       list,
       color: branchColors.get(name) ?? palette.accent,
-      active: selectedBranch === name,
-      sequence,
-    });
-  }
+      active,
+      isMain,
+      stale: kind === 'stale',
+      // Законченные ветки бледнее, чтобы взгляд падал на те, что в работе.
+      strength: active ? 1 : done ? 0.6 : 0.95,
+      forkNode: isMain
+        ? null
+        : ((list[0].commit.parents ?? [])
+            .map((sha) => nodeBySha.get(sha))
+            .find((parent) => parent && parent.commit.branch !== name) ?? null),
+      mergeNode: mergedInto.get(list.at(-1).commit.sha) ?? null,
+    };
+  });
+  const strengths = new Map(branchPaths.map(({ name, strength }) => [name, strength]));
 
-  for (const { name, color, active, sequence } of branchPaths) {
-    const alpha = name === 'main' ? 0.07 : active ? 0.2 : 0.13;
-    if (sequence.length < 2) {
-      const node = sequence[0];
-      if (!node) continue;
-      const left = scene.projectWorld(node.worldX - DAY_SPACING * 0.9, 0, node.worldZ);
-      const right = scene.projectWorld(node.worldX + DAY_SPACING * 0.9, 0, node.worldZ);
-      ctx.beginPath();
-      ctx.moveTo(node.x, node.y);
-      ctx.lineTo(left.x, left.y);
-      ctx.lineTo(right.x, right.y);
+  // Законченные ветки рисуем первыми: те, что в работе, и выбранная ложатся поверх.
+  branchPaths.sort((a, b) => a.strength - b.strength);
+  for (const path of branchPaths) {
+    const { color, active, isMain, stale, strength } = path;
+    // Лента между коммитами и плоскостью: туда по верху, обратно по низу.
+    ctx.beginPath();
+    traceBranch(ctx, scene, path);
+    const nodesOfPath = [path.forkNode, ...path.list, path.mergeNode].filter(Boolean);
+    if (nodesOfPath.length > 1) {
+      const last = nodesOfPath.at(-1).floor;
+      ctx.lineTo(last.x, last.y);
+      const back = {
+        forkNode: path.mergeNode,
+        list: path.list.toReversed(),
+        mergeNode: path.forkNode,
+      };
+      traceBranch(ctx, scene, back, true, false);
       ctx.closePath();
-      ctx.fillStyle = rgba(color, alpha);
+      ctx.fillStyle = rgba(color, isMain ? 0.07 : active ? 0.24 : 0.14 * strength);
       ctx.fill();
-      continue;
     }
 
-    const bottom = sequence.map((node) => node.floor);
+    if (stale) ctx.setLineDash?.([5, 5]);
+    ctx.strokeStyle = rgba(color, strength);
+    ctx.lineWidth = active || isMain ? 2.6 : 1.9;
     ctx.beginPath();
-    ctx.moveTo(sequence[0].x, sequence[0].y);
-    appendSmoothPath(ctx, sequence);
-    ctx.lineTo(bottom[bottom.length - 1].x, bottom[bottom.length - 1].y);
-    appendSmoothPath(ctx, [...bottom].reverse());
-    ctx.closePath();
-    ctx.fillStyle = rgba(color, alpha);
-    ctx.fill();
-  }
-
-  for (const { color, active, sequence } of branchPaths) {
-    if (sequence.length < 2) continue;
-    const floorPoints = sequence.map((node) => node.floor);
-    traceSmoothPath(ctx, floorPoints);
-    ctx.strokeStyle = rgba(color, active ? 0.95 : 0.7);
-    ctx.lineWidth = active ? 2.6 : 2.1;
+    traceBranch(ctx, scene, path, true);
     ctx.stroke();
-
-    traceSmoothPath(ctx, sequence);
-    ctx.strokeStyle = rgba(color, active ? 0.95 : 0.75);
-    ctx.lineWidth = active ? 2.2 : 1.7;
+    ctx.lineWidth = active ? 2.2 : 1.6;
+    ctx.beginPath();
+    traceBranch(ctx, scene, path);
     ctx.stroke();
+    ctx.setLineDash?.([]);
   }
 
   for (const node of nodes) {
@@ -523,9 +621,11 @@ export function drawGraphScene(ctx, scene, options = {}) {
       ctx.stroke();
     }
 
+    ctx.globalAlpha = selected ? 1 : Math.max(0.7, strengths.get(node.commit.branch));
     drawNode(ctx, node, { color, radius, style: nodeStyle, surface: palette.surface });
+    ctx.globalAlpha = 1;
 
-    if ((node.commit.parents?.length ?? 0) > 1) {
+    if (node.commit.merge || (node.commit.parents?.length ?? 0) > 1) {
       ctx.strokeStyle = rgba(color, 0.85);
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -534,27 +634,57 @@ export function drawGraphScene(ctx, scene, options = {}) {
     }
   }
 
-  ctx.font = `600 11px ${FONT}`;
-  ctx.fillStyle = palette.text2;
-  ctx.textAlign = 'center';
-  for (const sprint of scene.sprints) {
-    ctx.fillText(sprint.label, sprint.point.x, sprint.point.y);
-  }
-
   ctx.textBaseline = 'middle';
-  for (const [name, list] of byBranch) {
-    const color = branchColors.get(name) ?? palette.accent;
-    const latest = list.reduce(
-      (best, node) => (Date.parse(node.commit.date) > Date.parse(best.commit.date) ? node : best),
-      list[0],
-    );
-    const anchor = latest.floor;
-    const alignRight = anchor.x > scene.width * 0.72;
-    ctx.textAlign = alignRight ? 'right' : 'left';
-    ctx.font = selectedBranch === name ? `600 12px ${FONT}` : `12px ${FONT}`;
-    ctx.fillStyle = color;
-    ctx.fillText(name, anchor.x + (alignRight ? -10 : 10), anchor.y + 8);
-  }
+  const importance = ({ active, isMain, strength }) => (active ? 3 : isMain ? 2 : strength);
+  const branchLabels = [...branchPaths]
+    .sort((a, b) => importance(b) - importance(a))
+    .map(({ name, list, color, active, isMain }) => {
+      const { x, y } = list.at(-1).floor;
+      const start = list[0].floor;
+      const before = { x: start.x - 11, y: start.y + 9, align: 'right' };
+      const places = [
+        { x: x + 11, y: y + 9, align: 'left' },
+        before,
+        { x: x + 11, y: y - 9, align: 'left' },
+        { x: start.x - 11, y: start.y - 9, align: 'right' },
+        { x, y: y + 20, align: 'center' },
+      ];
+      return {
+        text: name,
+        // Основную ветку подписываем в начале: у её конца обычно тесно от свежей работы.
+        places: isMain ? [before, ...places] : places,
+        font: active ? `600 12px ${FONT}` : `12px ${FONT}`,
+        color,
+      };
+    });
+  drawLabels(ctx, branchLabels, {
+    drawn,
+    nodes,
+    halo: palette.surface,
+    maxX: scene.width - CONTROLS_WIDTH,
+  });
+
+  drawLabels(
+    ctx,
+    scene.dates.map(({ label, point }) => ({
+      text: label,
+      places: [{ x: point.x, y: point.y, align: 'center' }],
+      font: `11px ${FONT}`,
+      color: palette.text2,
+    })),
+    { drawn },
+  );
+
+  drawLabels(
+    ctx,
+    scene.sprints.map(({ label, point }) => ({
+      text: label,
+      places: [{ x: point.x, y: point.y, align: 'center' }],
+      font: `600 11px ${FONT}`,
+      color: palette.text2,
+    })),
+    { drawn },
+  );
 
   const selectedNode = selectedFullSha
     ? nodes.find(
@@ -571,11 +701,14 @@ export function drawGraphScene(ctx, scene, options = {}) {
     const subtitleWidth = textWidth(ctx, subtitle);
     const boxWidth = Math.min(scene.width - 24, Math.max(titleWidth, subtitleWidth) + 24);
     const boxHeight = 48;
-    const placeRight = selectedNode.x + 24 + boxWidth <= scene.width - 12;
+    const placeRight = selectedNode.x + 24 + boxWidth <= scene.width - CONTROLS_WIDTH;
     const x = placeRight
       ? selectedNode.x + 24
       : Math.min(scene.width - boxWidth - 12, Math.max(12, selectedNode.x - boxWidth - 24));
-    const y = Math.min(scene.height - boxHeight - 12, Math.max(12, selectedNode.y - boxHeight / 2));
+    const y = Math.min(
+      scene.height - boxHeight - 12,
+      Math.max(12, selectedNode.y - boxHeight - 18),
+    );
 
     ctx.strokeStyle = palette.border;
     ctx.lineWidth = 1;

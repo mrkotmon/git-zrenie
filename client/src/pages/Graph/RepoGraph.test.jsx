@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -16,6 +16,9 @@ import {
   getRepoCommits,
   getRepoMeta,
 } from '../../api/github.js';
+import { setGithubViaServer } from '../../api/githubTransport.js';
+import { resetLoadedSnapshots } from '../../store/analysisSlice.js';
+import { branch, commit, snapshot } from '../../test/snapshotFactory.js';
 import { loadRecentRepos } from '../../lib/recentRepos.js';
 import { reachGoal } from '../../monitoring/analytics.js';
 
@@ -161,6 +164,64 @@ describe('RepoGraph', () => {
     expect(await screen.findByRole('button', { name: 'feature/done, Слита' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^feature\/old, Заброшена/ })).toBeInTheDocument();
     expect(getRepoJson).toHaveBeenCalledTimes(1);
+  });
+
+  describe('после входа', () => {
+    const answer = (body, status = 200) =>
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(JSON.stringify(body), { status })),
+      );
+
+    beforeEach(() => {
+      resetLoadedSnapshots();
+      setGithubViaServer(true);
+      vi.mocked(getRepoCommits).mockResolvedValue(commits);
+      vi.mocked(getRepoBranches).mockResolvedValue([
+        { name: 'main', sha: 'm1' },
+        { name: 'feature/search', sha: 'a2' },
+      ]);
+    });
+    afterEach(() => {
+      setGithubViaServer(false);
+      vi.unstubAllGlobals();
+    });
+
+    it('берёт граф одним снимком, не запрашивая каждый коммит', async () => {
+      // Детали выбранного коммита ещё грузятся: заголовок и автор должны взяться из снимка.
+      vi.mocked(getCommitDetails).mockReturnValue(new Promise(() => {}));
+      answer(
+        snapshot({
+          main: ['m1'],
+          commits: [
+            commit('m1', '2026-06-01'),
+            commit('a1', '2026-06-02', { parents: ['m1'] }),
+            commit('a2', '2026-06-03', {
+              parents: ['a1'],
+              message: 'Поиск по графу',
+              login: 'eve',
+            }),
+          ],
+          branches: [branch('feature/search', '2026-06-03', ['a2', 'a1'])],
+        }),
+      );
+      renderGraph();
+      fireEvent.click(await screen.findByRole('button', { name: /^feature\/search, Заброшена/ }));
+      expect(await screen.findByRole('heading', { name: 'Поиск по графу' })).toBeInTheDocument();
+      expect(screen.getByText('eve')).toBeInTheDocument();
+      const asked = vi.mocked(getCommitDetails).mock.calls.map(([, , sha]) => sha);
+      expect(asked).not.toContain('f6e5d4c3b2a1');
+    });
+
+    it('если снимок не загрузился, читает коммиты по одному', async () => {
+      answer({ error: 'github_unavailable', message: 'GitHub не отвечает' }, 502);
+      renderGraph();
+      await waitFor(() =>
+        expect(vi.mocked(getCommitDetails).mock.calls.map(([, , sha]) => sha)).toContain(
+          'f6e5d4c3b2a1',
+        ),
+      );
+    });
   });
 
   it('при выборе ветки показывает её последний коммит', async () => {

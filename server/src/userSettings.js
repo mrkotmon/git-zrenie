@@ -8,7 +8,7 @@ export const SETTINGS_DEFAULTS = Object.freeze({
   node_style: 'spheres',
   graph_view: 'iso',
   graph_shadows: true,
-  show_graph_legend: false,
+  show_graph_legend: true,
 });
 
 const OPTIONS = {

@@ -72,19 +72,19 @@ function ensureFiles(entry, { owner, name }) {
 }
 
 /**
- * Статусы веток для графа. С сервером берём полный снимок. Без входа используем то, что граф
+ * Статусы веток и линии графа. С сервером берём полный снимок. Без входа используем то, что граф
  * уже загрузил, и добавляем один запрос — список PR: без него слитую через squash ветку
  * не отличить от заброшенной.
  */
-export const loadBranchStatuses = createAsyncThunk(
-  'analysis/loadBranchStatuses',
+export const loadGraph = createAsyncThunk(
+  'analysis/loadGraph',
   async ({ owner, name }, { getState, signal, rejectWithValue }) => {
     try {
       await sessionKnown(signal);
       if (isGithubViaServer()) {
         const entry = await ensureLoaded({ owner, name });
         await entry.info;
-        return await runAnalysis('branches', { key: entry.key, now: Date.now() });
+        return await runAnalysis('graph', { key: entry.key, now: Date.now() });
       }
       const pulls = await getRepoJson(
         owner,
@@ -101,7 +101,7 @@ export const loadBranchStatuses = createAsyncThunk(
         key,
         snapshot: assembleSnapshot({ owner, name, defaultBranch, branches, commits, pulls, heads }),
       });
-      return await runAnalysis('branches', { key, now: Date.now() });
+      return await runAnalysis('graph', { key, now: Date.now() });
     } catch (error) {
       if (error?.name === 'AbortError') throw error;
       return rejectWithValue(failure(error));
@@ -162,7 +162,7 @@ const emptyReport = {
 };
 
 const initialState = {
-  branches: { key: null, status: 'idle', items: {}, error: null },
+  branches: { key: null, status: 'idle', items: {}, commits: [], error: null },
   onboarding: emptyReport,
   sprint: emptyReport,
 };
@@ -183,17 +183,23 @@ const analysisSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(loadBranchStatuses.pending, (state, { meta }) => {
+      .addCase(loadGraph.pending, (state, { meta }) => {
         const key = keyOf(meta.arg);
-        if (state.branches.key !== key) state.branches.items = {};
+        if (state.branches.key !== key) {
+          state.branches.items = {};
+          state.branches.commits = [];
+        }
         state.branches = { ...state.branches, key, status: 'loading', error: null };
       })
-      .addCase(loadBranchStatuses.fulfilled, (state, { payload, meta }) => {
+      .addCase(loadGraph.fulfilled, (state, { payload, meta }) => {
         if (state.branches.key !== keyOf(meta.arg)) return;
         state.branches.status = 'succeeded';
-        state.branches.items = Object.fromEntries(payload.map((branch) => [branch.name, branch]));
+        state.branches.items = Object.fromEntries(
+          payload.branches.map((branch) => [branch.name, branch]),
+        );
+        state.branches.commits = payload.commits;
       })
-      .addCase(loadBranchStatuses.rejected, (state, { payload, meta }) => {
+      .addCase(loadGraph.rejected, (state, { payload, meta }) => {
         if (meta.aborted || state.branches.key !== keyOf(meta.arg)) return;
         state.branches.status = 'failed';
         state.branches.error = payload ?? null;

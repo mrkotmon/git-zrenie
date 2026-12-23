@@ -1,3 +1,5 @@
+import { MAIN_COLOR } from '../../lib/branchColors.js';
+
 export const REPOSITORY = Object.freeze({
   owner: 'acme',
   name: 'payments-service',
@@ -7,15 +9,39 @@ export const REPOSITORY = Object.freeze({
 });
 
 export const BRANCHES = [
-  { name: 'main', color: '#dfe4ec', status: 'Основная', tone: 'neutral' },
-  { name: 'hotfix/1.4.1', color: '#ff5f57', status: 'Слита', tone: 'success' },
-  { name: 'release/1.x', color: '#e89a3c', status: 'Поддержка 1.x', tone: 'warning' },
-  { name: 'release/2.x', color: '#d8c44a', status: 'Стабилизация', tone: 'warning' },
-  { name: 'develop', color: '#3f8fe8', status: 'Интеграция', tone: 'info' },
-  { name: 'feature/auth', color: '#41c987', status: 'Слита', tone: 'success' },
-  { name: 'feature/search', color: '#a06af5', status: 'Слита', tone: 'success' },
-  { name: 'feature/graph-v2', color: '#7f8794', status: 'Заброшена · 17 дн.', tone: 'danger' },
-  { name: 'feature/export', color: '#ef7db4', status: 'PR ждёт ревью', tone: 'warning' },
+  { name: 'main', color: MAIN_COLOR, kind: 'main', status: 'Основная', tone: 'neutral' },
+  { name: 'develop', color: '#3f8fe8', kind: 'develop', status: 'Интеграция', tone: 'info' },
+  {
+    name: 'feature/export',
+    color: '#ef7db4',
+    kind: 'review',
+    status: 'PR ждёт ревью',
+    tone: 'warning',
+  },
+  {
+    name: 'release/2.x',
+    color: '#c9a227',
+    kind: 'release',
+    status: 'Стабилизация',
+    tone: 'warning',
+  },
+  {
+    name: 'release/1.x',
+    color: '#e89a3c',
+    kind: 'support',
+    status: 'Поддержка 1.x',
+    tone: 'warning',
+  },
+  { name: 'feature/search', color: '#a06af5', kind: 'merged', status: 'Слита', tone: 'success' },
+  { name: 'hotfix/1.4.1', color: '#ff5f57', kind: 'merged', status: 'Слита', tone: 'success' },
+  { name: 'feature/auth', color: '#41c987', kind: 'merged', status: 'Слита', tone: 'success' },
+  {
+    name: 'feature/graph-v2',
+    color: '#7f8794',
+    kind: 'stale',
+    status: 'Заброшена · 17 дн.',
+    tone: 'danger',
+  },
 ];
 
 export const THEMES = [
@@ -106,7 +132,13 @@ const AUTHORS = [
   'Дина Хабибуллина',
 ];
 
-const UNMERGED_BRANCHES = new Set(['feature/graph-v2']);
+const UNMERGED_BRANCHES = new Set([
+  'feature/graph-v2',
+  'feature/export',
+  'develop',
+  'release/1.x',
+  'release/2.x',
+]);
 
 function findLatestBefore(list, date) {
   let found = null;

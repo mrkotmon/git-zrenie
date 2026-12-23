@@ -1,12 +1,18 @@
 import { EyeIcon, EyeOffIcon } from '../../../components/icons/GraphIcons.jsx';
 import { BRANCHES } from '../graphData.js';
 
+const LINES = [
+  { id: 'active', label: 'в работе' },
+  { id: 'merged', label: 'слита' },
+  { id: 'stale', label: 'заброшена' },
+];
+
 export default function BranchesPanel({
   selectedBranch,
   hiddenBranches,
   onSelectBranch,
   onToggleBranch,
-  showLegend = false,
+  showLegend = true,
   branches = BRANCHES,
 }) {
   return (
@@ -71,10 +77,21 @@ export default function BranchesPanel({
       {showLegend && (
         <section className="branches__help" aria-labelledby="branches-help-title">
           <h3 id="branches-help-title">Как читать</h3>
-          <p>X — время, Z — ветки, высота над плоскостью — объём изменений в коммите.</p>
           <p>
-            Двойное кольцо — merge. Пунктирная дорожка — заброшенная ветка. Тень показывает место
-            коммита на дорожке.
+            Цветная лента — ветка. Она отходит от основной там, где начали работу, кружки на ней —
+            коммиты по порядку. Лента вернулась обратно — ветку слили, оборвалась — нет.
+          </p>
+          <ul className="branches__legend">
+            {LINES.map(({ id, label }) => (
+              <li key={id}>
+                <span className={`branches__line branches__line--${id}`} aria-hidden="true" />
+                {label}
+              </li>
+            ))}
+          </ul>
+          <p>
+            Чем выше и крупнее кружок, тем больше строк изменили. Двойное кольцо — merge. Шаг между
+            коммитами одинаковый, даты подписаны внизу.
           </p>
         </section>
       )}

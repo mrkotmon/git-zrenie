@@ -145,10 +145,11 @@ export default function GraphStage({
       yaw,
       pitch,
       zoom,
+      laneOrder: branches.map((branch) => branch.name),
       width: size.width,
       height: size.height,
     });
-  }, [commits, selectedSprint, hiddenBranches, yaw, pitch, zoom, size]);
+  }, [commits, branches, selectedSprint, hiddenBranches, yaw, pitch, zoom, size]);
   const fileLayout = showFiles ? fileListLayout(scene, selectedCommit) : null;
 
   useEffect(() => {

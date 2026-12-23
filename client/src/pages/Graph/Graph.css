@@ -338,6 +338,38 @@
   line-height: 1.5;
 }
 
+.branches__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0 0 8px;
+  padding: 0;
+  color: var(--g-text-2);
+  font-size: 12px;
+  list-style: none;
+}
+
+.branches__line {
+  width: 22px;
+  border-top: 3px solid var(--g-text-2);
+}
+
+.branches__line--merged {
+  border-top-width: 2px;
+  opacity: 0.55;
+}
+
+.branches__line--stale {
+  border-top: 2px dashed var(--g-text-2);
+  opacity: 0.7;
+}
+
+.branches__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .branches__help p:last-child {
   margin-bottom: 0;
 }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStore } from './store.js';
 import {
-  loadBranchStatuses,
+  loadGraph,
   loadOnboarding,
   loadSprintReport,
   resetLoadedSnapshots,
@@ -106,7 +106,7 @@ describe('analysisSlice', () => {
     vi.mocked(getSnapshot).mockResolvedValue(
       data({ branches: [branch('old', '2026-01-01', ['o'])] }),
     );
-    await store.dispatch(loadBranchStatuses(repo));
+    await store.dispatch(loadGraph(repo));
     expect(store.getState().analysis.branches.items.old).toMatchObject({
       kind: 'stale',
       tone: 'danger',
